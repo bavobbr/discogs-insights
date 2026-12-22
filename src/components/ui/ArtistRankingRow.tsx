@@ -46,7 +46,7 @@ export function ArtistRankingRow({ artist, rank, onClick }: ArtistRankingRowProp
         {/* Subtle dot-matrix indicator */}
         <div className="flex gap-0.5 mt-2 opacity-20 group-hover:opacity-50">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className={`w-1 h-1 rounded-full ${i < (artist.count / 5) ? 'bg-primary' : 'bg-white'}`} />
+            <div key={i} className={`w-1 h-1 rounded-full ${i < (artist.count / 5) ? 'bg-primary' : 'bg-on-surface'}`} />
           ))}
         </div>
       </div>

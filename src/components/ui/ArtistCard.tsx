@@ -36,7 +36,7 @@ export function ArtistCard({ artist, rank, aspect = 'square', delay = 0, onClick
         )}
         
         {/* Rank Badge */}
-        <div className="absolute top-0 left-0 bg-[#FF4F00] text-white px-3 py-1.5 font-headline font-black text-sm tracking-tighter shadow-md">
+        <div className="absolute top-0 left-0 bg-[#FF4F00] text-on-surface px-3 py-1.5 font-headline font-black text-sm tracking-tighter shadow-md">
           {rankLabel}
         </div>
 

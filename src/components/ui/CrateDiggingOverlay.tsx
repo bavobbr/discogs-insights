@@ -93,7 +93,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
       {/* Close button — fixed, always reachable on mobile regardless of scroll */}
       <button
         onClick={onClose}
-        className="fixed top-4 right-4 z-70 w-10 h-10 bg-black/40 hover:bg-white/20 backdrop-blur-xl rounded-xs flex items-center justify-center text-white shadow-xl transition-all group pointer-events-auto"
+        className="fixed top-4 right-4 z-70 w-10 h-10 bg-black/40 hover:bg-white/20 backdrop-blur-xl rounded-xs flex items-center justify-center text-on-surface shadow-xl transition-all group pointer-events-auto"
         aria-label="Close overlay"
       >
         <span className="material-symbols-outlined text-[20px] opacity-70 group-hover:opacity-100 transition-opacity">close</span>
@@ -108,7 +108,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
         {/* Header */}
         <div className="text-center mb-8">
           <span className="font-headline font-black text-xs tracking-widest text-primary uppercase">{subtitle}</span>
-          <h3 className="font-headline font-black text-3xl text-white uppercase tracking-tighter">{title}</h3>
+          <h3 className="font-headline font-black text-3xl text-on-surface uppercase tracking-tighter">{title}</h3>
         </div>
 
         {/* The "Crate" Visualizer */}
@@ -175,7 +175,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
 
         {/* Record Info */}
         <div className="text-center w-full min-h-[100px] flex flex-col items-center">
-          <h4 className="font-headline font-black text-xl text-white uppercase tracking-tight leading-none mb-1">
+          <h4 className="font-headline font-black text-xl text-on-surface uppercase tracking-tight leading-none mb-1">
             {currentRelease?.basic_information.title}
           </h4>
           <p className="font-body italic text-[#76D6D5] mb-6">
@@ -189,7 +189,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
               className={`w-12 h-12 rounded-xs bg-surface-container-high flex items-center justify-center hover:bg-surface-bright active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={isFlipping || releases.length <= 1}
             >
-              <span className="material-symbols-outlined text-white">chevron_left</span>
+              <span className="material-symbols-outlined text-on-surface">chevron_left</span>
             </button>
 
             <a
@@ -207,14 +207,14 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
               className={`w-12 h-12 rounded-xs bg-surface-container-high flex items-center justify-center hover:bg-surface-bright active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={isFlipping || releases.length <= 1}
             >
-              <span className="material-symbols-outlined text-white">chevron_right</span>
+              <span className="material-symbols-outlined text-on-surface">chevron_right</span>
             </button>
           </div>
         </div>
 
         {/* Pagination State */}
         <div className="mt-8 flex gap-1">
-          <span className="font-headline font-black text-[10px] text-white/40 tracking-[0.3em] uppercase">
+          <span className="font-headline font-black text-[10px] text-on-surface/40 tracking-[0.3em] uppercase">
             {activeIndex + 1} / {releases.length}
           </span>
         </div>

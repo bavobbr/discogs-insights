@@ -59,7 +59,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
       <div className="max-w-7xl mx-auto px-6 relative z-10">
         <header className="mb-16 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <h2 className="font-headline font-black text-5xl uppercase tracking-tighter text-white mb-3">THE IMPRINT</h2>
+            <h2 className="font-headline font-black text-5xl uppercase tracking-tighter text-on-surface mb-3">THE IMPRINT</h2>
             <p className="font-body italic text-on-surface-variant/50 max-w-xl text-lg">
               Deconstructing the industrial and geographic DNA of your archive.
             </p>
@@ -67,7 +67,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
           <div className="flex gap-4">
              <div className="px-5 py-3 bg-surface-container-high rounded-xl">
                 <p className="text-[9px] font-black uppercase tracking-[0.2em] text-on-surface-variant/40 mb-1">TOTAL ENTITIES</p>
-                <p className="text-2xl font-headline font-black text-white italic">{data.uniqueLabelsCount}</p>
+                <p className="text-2xl font-headline font-black text-on-surface italic">{data.uniqueLabelsCount}</p>
              </div>
              <div className="px-5 py-3 bg-secondary/10 rounded-xl">
                 <p className="text-[9px] font-black uppercase tracking-[0.2em] text-secondary/40 mb-1">IMPORT RATIO</p>
@@ -89,7 +89,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
             {data.topCountries.map(([name, count]) => (
               <div key={name} className="relative group">
                 <div className="flex items-end justify-between mb-2">
-                  <span className="font-headline font-bold text-xs text-white/80 uppercase tracking-widest">{name}</span>
+                  <span className="font-headline font-bold text-xs text-on-surface/80 uppercase tracking-widest">{name}</span>
                   <span className="font-headline font-black text-lg text-secondary italic">{count}</span>
                 </div>
                 <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
@@ -115,7 +115,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
               const weight = count / data.maxLabelCount;
               
               // Map colors based on importance
-              let color = 'rgba(255,255,255,0.2)';
+              let color = 'rgba(229,226,225,0.2)';
               let glow = 'none';
               
               if (weight > 0.8) {
@@ -125,7 +125,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
                 color = '#2DD4BF'; // Secondary Teal
                 glow = '0 0 15px rgba(45, 212, 191, 0.3)';
               } else if (weight > 0.15) {
-                color = 'rgba(255,255,255,0.7)';
+                color = 'rgba(229,226,225,0.7)';
               }
               
               return (
@@ -146,7 +146,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
                       {name}
                     </span>
                     {weight > 0.3 && (
-                      <span className="font-body text-[10px] text-white/10 italic font-black group-hover:text-primary transition-colors">
+                      <span className="font-body text-[10px] text-on-surface/10 italic font-black group-hover:text-primary transition-colors">
                         {count}
                       </span>
                     )}

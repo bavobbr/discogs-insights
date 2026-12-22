@@ -34,7 +34,7 @@ export function CrateCard({
         {imageUrl ? (
           <Image
             alt="Album art"
-            className="object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
+            className="object-cover group-hover:grayscale transition-all duration-500"
             src={imageUrl}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
@@ -54,7 +54,7 @@ export function CrateCard({
             {styles.length > 0 && <span className="font-body italic text-[11px] opacity-70 leading-tight drop-shadow-md">{styles.slice(0, 3).join(' • ')}</span>}
           </div>
 
-          <div className="self-end text-white opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-500 delay-75">
+          <div className="self-end text-on-surface opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all duration-500 delay-75">
             <span className="material-symbols-outlined text-lg">info</span>
           </div>
         </div>

@@ -194,3 +194,52 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+test('homepage covers are in color, and turn black and white on hover', async ({ page }) => {
+  await page.goto('/');
+  const cover = page.getByRole('main').getByRole('img', { name: 'Album art' }).first();
+  await expect(cover).toBeVisible();
+  await expect(cover).toHaveCSS('filter', /^(none|grayscale\(0\))$/);
+  await cover.hover({ force: true });
+  await expect(cover).toHaveCSS('filter', 'grayscale(1)');
+  await page.mouse.move(0, 0);
+  await expect(cover).toHaveCSS('filter', /^(none|grayscale\(0\))$/);
+});
+
+/** Texts on the page that are pure white, also when partly transparent. */
+const pureWhiteTexts = (page: Page) => page.evaluate(() => {
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const found = new Set<string>();
+  while (texts.nextNode()) {
+    const el = texts.currentNode.parentElement!;
+    if (!texts.currentNode.textContent!.trim() || !el.getClientRects().length) continue;
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = getComputedStyle(el).color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    if (a > 0 && Math.min(r, g, b) >= 250) found.add(texts.currentNode.textContent!.trim());
+  }
+  return [...found];
+});
+
+test('no text is pure white', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('main').getByRole('button', { name: /Newest Arrival/ }).click();
+  await expect(page.getByText('Record Insights')).toBeVisible();
+  expect.soft(await pureWhiteTexts(page), 'homepage and record details').toEqual([]);
+
+  await page.goto('/artists');
+  await expect(page.getByText('The Inner Circle')).toBeVisible();
+  expect.soft(await pureWhiteTexts(page), 'artists').toEqual([]);
+
+  await page.goto('/genre');
+  await page.getByRole('button', { name: /01\s*Rock/i }).click();
+  await expect(page.getByRole('link', { name: 'Discogs Info' })).toBeVisible();
+  expect.soft(await pureWhiteTexts(page), 'genre and crate digging').toEqual([]);
+
+  await page.goto('/vault');
+  await expect(page.getByText('Label Constellation')).toBeVisible();
+  await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 40_000 });
+  expect.soft(await pureWhiteTexts(page), 'vault').toEqual([]);
+});

@@ -58,7 +58,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
         {/* Close Button */}
         <button 
           onClick={onClose}
-          className="absolute top-4 right-4 z-20 w-10 h-10 flex items-center justify-center rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors backdrop-blur-md"
+          className="absolute top-4 right-4 z-20 w-10 h-10 flex items-center justify-center rounded-full bg-black/20 hover:bg-black/40 text-on-surface transition-colors backdrop-blur-md"
         >
           <span className="material-symbols-outlined">close</span>
         </button>
