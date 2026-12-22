@@ -86,7 +86,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
                   onClick={isClickable ? () => setSelectedStyle(style) : undefined}
                   className={`relative overflow-hidden bg-surface-container-low p-5 rounded-2xl border border-white/5 transition-all duration-300 group ${isClickable ? 'cursor-pointer hover:border-[#FF4F00]/30 active:scale-95' : ''}`}
                 >
-                  <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-white/5 to-transparent -mr-8 -mt-8 rounded-full"></div>
+                  <div className="absolute top-0 right-0 w-16 h-16 bg-linear-to-bl from-white/5 to-transparent -mr-8 -mt-8 rounded-full"></div>
                   
                   <span className="relative z-10 font-label font-black text-[8px] text-[#FF4F00]/50 block mb-1 tracking-[0.2em]">{i + 1 < 10 ? `0${i + 1}` : i + 1}</span>
                   <span className={`relative z-10 font-headline font-black text-lg text-[#E5E2E1] transition-colors leading-tight line-clamp-2 ${isClickable ? 'group-hover:text-primary' : ''}`}>{style.name}</span>
@@ -147,7 +147,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
       <div className="h-20 lg:h-32 flex flex-col items-center justify-center mb-4 lg:mb-12 transition-all duration-500 overflow-visible text-center max-w-sm px-4">
         {hoveredGenre ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-500 flex flex-col items-center">
-            <span className="font-headline font-black text-3xl lg:text-4xl uppercase tracking-tighter leading-none text-[#E5E2E1] mb-1">
+            <span className="font-headline font-black text-3xl lg:text-4xl uppercase tracking-tighter leading-none lg:leading-10 text-[#E5E2E1] mb-1">
               {hoveredGenre.name}
             </span>
             <div className="flex items-center gap-3">
@@ -166,7 +166,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
         ) : (
           <div className="opacity-40 flex flex-col items-center mt-2">
              <span className="font-label font-black text-[9px] lg:text-[10px] uppercase tracking-[0.4em] text-[#FF4F00] animate-pulse">SELECT GENRE</span>
-             <p className="font-body text-[10px] lg:text-xs italic text-on-surface-variant mt-3 px-6 leading-relaxed">Pick a genre to explore its subgenres and releases.</p>
+             <p className="font-body text-[10px] lg:text-xs italic text-on-surface-variant mt-3 px-6 leading-relaxed lg:leading-4">Pick a genre to explore its subgenres and releases.</p>
           </div>
         )}
       </div>
@@ -177,7 +177,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
         <div className="absolute w-[380px] h-[380px] rounded-full bg-surface-container-lowest shadow-[0_0_100px_rgba(0,0,0,0.95)] opacity-40"></div>
         
         {/* Vinyl Record Body with Focus Rings */}
-        <div className="relative w-[300px] h-[300px] rounded-full bg-[#0E0E0E] flex items-center justify-center vinyl-grooves border border-white/10 shadow-2xl z-10 transition-shadow duration-700 scale-[1.02]">
+        <div className="relative w-[300px] h-[300px] rounded-full bg-surface-container-lowest flex items-center justify-center vinyl-grooves border border-white/10 shadow-2xl z-10 transition-shadow duration-700 scale-[1.02]">
           
           <svg className="w-[140%] h-[140%] absolute inset-[-20%] transform -rotate-90 origin-center pointer-events-none z-40 overflow-visible" viewBox="0 0 100 100">
             {/* Outer Focus Glow Ring (Electricity) */}
@@ -256,16 +256,16 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
           </svg>
 
           {/* Inner Center Label (Spindle) */}
-          <div className="absolute w-[100px] h-[100px] rounded-full bg-[#E5E2E1] flex flex-col items-center justify-center shadow-inner border-4 border-[#0E0E0E] overflow-hidden z-30">
+          <div className="absolute w-[100px] h-[100px] rounded-full bg-[#E5E2E1] flex flex-col items-center justify-center shadow-inner border-4 border-surface-container-lowest overflow-hidden z-30">
             <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/felt.png')]"></div>
-            <div className={`relative flex flex-col items-center justify-center text-[#0E0E0E] transition-all duration-500 ${hoveredGenre ? 'scale-110' : ''}`}>
+            <div className={`relative flex flex-col items-center justify-center text-surface-container-lowest transition-all duration-500 ${hoveredGenre ? 'scale-110' : ''}`}>
               <span className="font-label font-black text-2xl leading-none mb-0.5">{total}</span>
               <span className="font-label font-bold uppercase text-[8px] tracking-tighter">RECORDS</span>
               {hoveredGenre && (
                 <div className="absolute inset-[-4px] rounded-full border-2 border-primary/20 animate-ping"></div>
               )}
             </div>
-            <div className="relative mt-2 w-2 h-2 rounded-full bg-[#0E0E0E] ring-4 ring-[#0E0E0E]/10"></div>
+            <div className="relative mt-2 w-2 h-2 rounded-full bg-surface-container-lowest ring-4 ring-[#0E0E0E]/10"></div>
           </div>
         </div>
       </div>
@@ -286,7 +286,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
                 onMouseLeave={() => setHoveredGenre(null)}
                 onClick={() => handleGenreClick(seg)}
               >
-                <div className="w-1.5 h-1.5 rounded-full ring-4 ring-white/5 flex-shrink-0 mt-1 lg:mt-0" style={{ backgroundColor: seg.color }}></div>
+                <div className="w-1.5 h-1.5 rounded-full ring-4 ring-white/5 shrink-0 mt-1 lg:mt-0" style={{ backgroundColor: seg.color }}></div>
                 <span className={`font-label font-bold uppercase text-[9px] lg:text-[10px] transition-colors leading-tight ${hoveredGenre?.name === seg.name ? 'text-[#FF4F00]' : 'text-on-surface'}`}>
                   {seg.name} <span className="text-on-surface-variant font-black ml-1 whitespace-nowrap">({Math.round(seg.percentage * 100)}%)</span>
                 </span>

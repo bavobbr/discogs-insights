@@ -83,7 +83,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
   }
 
   const overlay = (
-    <div className="fixed inset-0 z-[60] pointer-events-none">
+    <div className="fixed inset-0 z-60 pointer-events-none">
       {/* Backdrop — handles click-outside-to-close */}
       <div
         className="fixed inset-0 bg-black/80 backdrop-blur-2xl transition-opacity animate-in fade-in duration-500 pointer-events-auto"
@@ -93,14 +93,14 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
       {/* Close button — fixed, always reachable on mobile regardless of scroll */}
       <button
         onClick={onClose}
-        className="fixed top-4 right-4 z-[70] w-10 h-10 bg-black/40 hover:bg-white/20 backdrop-blur-xl border border-white/20 rounded-full flex items-center justify-center text-white shadow-xl transition-all group pointer-events-auto"
+        className="fixed top-4 right-4 z-70 w-10 h-10 bg-black/40 hover:bg-white/20 backdrop-blur-xl border border-white/20 rounded-full flex items-center justify-center text-white shadow-xl transition-all group pointer-events-auto"
         aria-label="Close overlay"
       >
         <span className="material-symbols-outlined text-[20px] opacity-70 group-hover:opacity-100 transition-opacity">close</span>
       </button>
 
       {/* Scrollable content — outer wrapper is pointer-events-none, inner content opts back in */}
-      <div className="fixed inset-0 z-[65] overflow-y-auto pointer-events-none">
+      <div className="fixed inset-0 z-65 overflow-y-auto pointer-events-none">
       {/* Centering wrapper — min-h-full so short content stays centered, scrolls when tall */}
       <div className="relative min-h-full flex items-center justify-center p-6 pt-16 sm:p-12 pointer-events-auto">
       <div className="relative w-full max-w-lg z-10 flex flex-col items-center">
@@ -121,16 +121,16 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
         >
           {/* Stack Background (Faint record behind) */}
           <div
-            className="absolute inset-0 scale-[0.98] translate-y-2 bg-surface-container-highest rounded-sm opacity-40 shadow-inner"
+            className="absolute inset-0 scale-[0.98] translate-y-2 bg-surface-container-highest rounded-xs opacity-40 shadow-inner"
             style={{ transform: 'translateZ(-20px)' }}
           ></div>
 
           {/* Active Record Card */}
           <div
             onClick={() => handleFlip('next')}
-            className={`relative w-full aspect-square bg-surface shadow-2xl rounded-sm overflow-hidden cursor-pointer group/card
+            className={`relative w-full aspect-square bg-surface shadow-2xl rounded-xs overflow-hidden cursor-pointer group/card
               ${isFlipping ? 'transition-all duration-300 ease-in' : 'transition-none'}
-              ${isFlipping ? (direction === 'next' ? '[transform:rotateX(-90deg)_translateY(-80px)] opacity-0' : '[transform:rotateX(90deg)_translateY(80px)] opacity-0') : '[transform:rotateX(0deg)_translateY(0)] opacity-100'}
+              ${isFlipping ? (direction === 'next' ? 'transform-[rotateX(-90deg)_translateY(-80px)] opacity-0' : 'transform-[rotateX(90deg)_translateY(80px)] opacity-0') : 'transform-[rotateX(0deg)_translateY(0)] opacity-100'}
             `}
             style={{
               transformOrigin: direction === 'next' ? 'bottom' : 'top',
@@ -153,13 +153,13 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
             )}
 
             {/* Vinyl Grooves Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none mix-blend-overlay"></div>
+            <div className="absolute inset-0 bg-linear-to-tr from-transparent via-white/5 to-transparent pointer-events-none mix-blend-overlay"></div>
           </div>
 
           {/* Next Record Preview (Behind active) */}
           {(isFlipping || true) && releases.length > 1 && (
             <div
-              className={`absolute inset-0 bg-surface shadow-xl rounded-sm overflow-hidden z-[-1] transition-transform duration-300 
+              className={`absolute inset-0 bg-surface shadow-xl rounded-xs overflow-hidden z-[-1] transition-transform duration-300 
                 ${isFlipping ? 'scale-100' : 'scale-[0.98] translate-y-1'}`}
             >
               <Image

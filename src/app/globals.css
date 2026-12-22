@@ -1,6 +1,87 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/* Inline, because next/font defines these variables on <body>, below where theme variables are resolved */
+@theme inline {
+  --font-headline: var(--font-inter);
+  --font-body: var(--font-newsreader);
+  --font-label: var(--font-inter);
+}
+
+@theme {
+  --color-surface: #131313;
+  --color-inverse-primary: #ad3300;
+  --color-on-secondary-fixed-variant: #004f4f;
+  --color-on-tertiary: #3b2f00;
+  --color-tertiary-fixed: #ffe179;
+  --color-secondary-container: #007f7f;
+  --color-surface-container-high: #2a2a2a;
+  --color-primary-fixed: #ffdbd0;
+  --color-on-tertiary-container: #4d3e00;
+  --color-secondary: #76d6d5;
+  --color-surface-variant: #353534;
+  --color-surface-dim: #131313;
+  --color-on-secondary-fixed: #002020;
+  --color-error: #ffb4ab;
+  --color-on-secondary-container: #ddfffe;
+  --color-on-background: #e5e2e1;
+  --color-error-container: #93000a;
+  --color-surface-bright: #393939;
+  --color-primary: #ffb59e;
+  --color-outline: #ac897e;
+  --color-tertiary-fixed-dim: #e6c443;
+  --color-on-tertiary-fixed: #231b00;
+  --color-secondary-fixed-dim: #76d6d5;
+  --color-surface-container-highest: #353534;
+  --color-on-error: #690005;
+  --color-on-surface: #e5e2e1;
+  --color-on-primary-container: #521300;
+  --color-surface-tint: #ffb59e;
+  --color-on-primary: #5e1700;
+  --color-inverse-surface: #e5e2e1;
+  --color-on-surface-variant: #e6beb2;
+  --color-on-primary-fixed-variant: #842500;
+  --color-primary-fixed-dim: #ffb59e;
+  --color-outline-variant: #5c4037;
+  --color-primary-container: #ff5717;
+  --color-surface-container-low: #1c1b1b;
+  --color-on-tertiary-fixed-variant: #554500;
+  --color-background: #131313;
+  --color-surface-container: #201f1f;
+  --color-tertiary-container: #c9a828;
+  --color-tertiary: #e6c443;
+  --color-surface-container-lowest: #0e0e0e;
+  --color-inverse-on-surface: #313030;
+  --color-on-secondary: #003737;
+  --color-secondary-fixed: #93f2f2;
+  --color-on-primary-fixed: #3a0b00;
+  --color-on-error-container: #ffdad6;
+
+
+  --radius: 0.125rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.5rem;
+  --radius-full: 0.75rem;
+
+  --animate-spin-slow: spin 3s linear infinite;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
 
 @layer base {
   body {

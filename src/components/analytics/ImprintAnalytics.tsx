@@ -52,7 +52,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
   return (
     <section className="py-24 border-t border-white/5 relative overflow-hidden bg-black/20">
       {/* Background Atmosphere */}
-      <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_0%,_rgba(255,255,255,0.03)_0%,_transparent_50%)] pointer-events-none" />
+      <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.03)_0%,transparent_50%)] pointer-events-none" />
       
       <div className="max-w-7xl mx-auto px-6 relative z-10">
         <header className="mb-16 flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -80,7 +80,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
         <div className="mb-24">
           <div className="flex items-center gap-4 mb-8">
             <span className="font-headline font-bold text-[10px] uppercase tracking-[0.3em] text-secondary">Manufacturing Origins</span>
-            <div className="h-[1px] flex-1 bg-white/5" />
+            <div className="h-px flex-1 bg-white/5" />
           </div>
           
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -105,7 +105,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
         <div>
           <div className="flex items-center gap-4 mb-10">
             <span className="font-headline font-bold text-[10px] uppercase tracking-[0.3em] text-primary">Label Constellation</span>
-            <div className="h-[1px] flex-1 bg-white/5" />
+            <div className="h-px flex-1 bg-white/5" />
           </div>
           
           <div className="flex flex-wrap gap-x-12 gap-y-6 justify-center">

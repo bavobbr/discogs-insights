@@ -40,8 +40,8 @@ export function DecadesClient() {
     mapDecade('1960s', '60s', 'album', 'text-outline opacity-60'),
     mapDecade('1970s', '70s', 'star', 'text-primary'),
     mapDecade('1980s', '80s', 'graphic_eq', 'text-secondary', { translucentBgClass: 'bg-secondary/20' }),
-    mapDecade('1990s', '90s', 'cable', 'text-[var(--on-tertiary-container)]', { translucentBgClass: 'bg-tertiary/20' }),
-    mapDecade('2000s', '00s', 'rebase_edit', 'text-[var(--on-surface-variant)] opacity-40'),
+    mapDecade('1990s', '90s', 'cable', 'text-(--on-tertiary-container)', { translucentBgClass: 'bg-tertiary/20' }),
+    mapDecade('2000s', '00s', 'rebase_edit', 'text-(--on-surface-variant) opacity-40'),
     mapDecade('2010s', '10s', 'blur_on', 'text-primary opacity-80'),
     mapDecade('2020s', '20s', 'waves', 'text-primary'),
   ];
@@ -78,7 +78,7 @@ export function DecadesClient() {
           <h3 className="font-headline font-bold uppercase text-xs tracking-[0.3em] text-secondary mb-8">Collection Analysis</h3>
           <div className="space-y-8">
             <div className="flex items-start gap-5">
-              <div className="w-12 h-12 flex-shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
+              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
                 <span className="material-symbols-outlined text-primary">timeline</span>
               </div>
               <div>
@@ -88,7 +88,7 @@ export function DecadesClient() {
             </div>
             
             <div className="flex items-start gap-5">
-              <div className="w-12 h-12 flex-shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
+              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
                 <span className="material-symbols-outlined text-secondary">update</span>
               </div>
               <div>
@@ -98,7 +98,7 @@ export function DecadesClient() {
             </div>
 
             <div className="flex items-start gap-5">
-              <div className="w-12 h-12 flex-shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
+              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
                 <span className="material-symbols-outlined text-tertiary">analytics</span>
               </div>
               <div>

@@ -10,15 +10,15 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 
 | Category | Technology |
 |----------|-----------|
-| **Framework** | [Next.js 15](https://nextjs.org/) (App Router) |
+| **Framework** | [Next.js 16](https://nextjs.org/) (App Router) |
 | **Library** | [React 19](https://react.dev/) |
 | **Language** | [TypeScript](https://www.typescriptlang.org/) |
-| **Styling** | [Tailwind CSS](https://tailwindcss.com/) |
+| **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) (theme in `src/app/globals.css`) |
 | **Data Source** | [Discogs API](https://www.discogs.com/developers) |
 | **Auth** | Discogs OAuth 1.0a |
 | **Deployment** | [Vercel](https://vercel.com) |
 | **Analytics** | [Vercel Analytics](https://vercel.com/analytics) |
-| **Tooling** | ESLint, PostCSS |
+| **Tooling** | ESLint, PostCSS, [Playwright](https://playwright.dev/) |
 | **Generative AI** | [Google Gemini 2.5 Flash / gemini-3.1-flash-image-preview](https://ai.google.dev/) (Text & Images) |
 | **Storage** | [Vercel KV](https://vercel.com/storage/kv) (personas) · [Vercel Blob](https://vercel.com/storage/blob) (images) |
 
@@ -123,6 +123,20 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
         ├── clientRateLimiter.ts  # Client-side request queue — paces all Discogs API calls at ~50 req/min
         └── personaStorage.ts     # Persona persistence abstraction (Vercel KV + Blob in prod, filesystem in dev)
 ```
+
+---
+
+## 🧪 Testing
+
+Requires Node 22 or later. On first use, install the test browser with `npx playwright install chromium`.
+
+| Command | What it does |
+|---------|--------------|
+| `npm run test:e2e` | Builds the app and tests the main flows in a browser |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript |
+
+The end-to-end tests run the real app and API routes against a small invented collection served by a mock Discogs API (`tests/e2e/`). They need no credentials and never call Discogs or Gemini.
 
 ---
 

@@ -15,10 +15,10 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-200 flex items-end sm:items-center justify-center">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60 backdrop-blur-xs"
         onClick={onClose}
       />
 
@@ -26,9 +26,9 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
       <div className="relative w-full sm:max-w-md mx-auto bg-[#1A1A1A]/95 backdrop-blur-xl rounded-t-2xl sm:rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.6)] animate-in slide-in-from-bottom-4 duration-300 overflow-hidden">
 
         {/* Vinyl ring decoration */}
-        <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full border border-white/[0.03] pointer-events-none" />
-        <div className="absolute -top-10 -right-10 w-36 h-36 rounded-full border border-white/[0.03] pointer-events-none" />
-        <div className="absolute -top-4 -right-4 w-24 h-24 rounded-full border border-white/[0.03] pointer-events-none" />
+        <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full border border-white/3 pointer-events-none" />
+        <div className="absolute -top-10 -right-10 w-36 h-36 rounded-full border border-white/3 pointer-events-none" />
+        <div className="absolute -top-4 -right-4 w-24 h-24 rounded-full border border-white/3 pointer-events-none" />
 
         {/* Drag handle (mobile) */}
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -52,8 +52,8 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
 
           {/* Made by */}
           <div className="space-y-3">
-            <div className="flex items-center gap-4 p-4 rounded-lg bg-white/[0.04]">
-              <div className="w-9 h-9 flex-shrink-0 rounded-full bg-primary/20 flex items-center justify-center">
+            <div className="flex items-center gap-4 p-4 rounded-lg bg-white/4">
+              <div className="w-9 h-9 shrink-0 rounded-full bg-primary/20 flex items-center justify-center">
                 <span className="material-symbols-outlined text-primary text-base">person</span>
               </div>
               <div className="flex-1 min-w-0">
@@ -70,8 +70,8 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
             </div>
 
             {/* GitHub */}
-            <div className="flex items-center gap-4 p-4 rounded-lg bg-white/[0.04]">
-              <div className="w-9 h-9 flex-shrink-0 rounded-full bg-white/5 flex items-center justify-center">
+            <div className="flex items-center gap-4 p-4 rounded-lg bg-white/4">
+              <div className="w-9 h-9 shrink-0 rounded-full bg-white/5 flex items-center justify-center">
                 <span className="material-symbols-outlined text-[#E5E2E1]/60 text-base">code</span>
               </div>
               <div className="flex-1 min-w-0">
@@ -88,8 +88,8 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
             </div>
 
             {/* Discogs disclaimer */}
-            <div className="flex items-start gap-4 p-4 rounded-lg bg-white/[0.04]">
-              <div className="w-9 h-9 flex-shrink-0 rounded-full bg-white/5 flex items-center justify-center">
+            <div className="flex items-start gap-4 p-4 rounded-lg bg-white/4">
+              <div className="w-9 h-9 shrink-0 rounded-full bg-white/5 flex items-center justify-center">
                 <span className="material-symbols-outlined text-[#E5E2E1]/60 text-base">info</span>
               </div>
               <div className="flex-1 min-w-0">

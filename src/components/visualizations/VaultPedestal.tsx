@@ -38,7 +38,7 @@ export function VaultPedestal({ release, details, rank, variant = 'large', onCli
             src={release.basic_information.cover_image}
             alt={release.basic_information.title}
             fill
-            className="object-cover rounded-sm"
+            className="object-cover rounded-xs"
             sizes="300px"
           />
         ) : (
@@ -48,11 +48,11 @@ export function VaultPedestal({ release, details, rank, variant = 'large', onCli
         )}
         
         {/* Subtle Shine */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none mix-blend-overlay opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
+        <div className="absolute inset-0 bg-linear-to-tr from-transparent via-white/5 to-transparent pointer-events-none mix-blend-overlay opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
       </div>
 
       {/* The Pedestal */}
-      <div className="relative w-full h-4 bg-gradient-to-b from-[#1a1a1a] to-[#090909] perspective-1000">
+      <div className="relative w-full h-4 bg-linear-to-b from-[#1a1a1a] to-[#090909] perspective-1000">
         <div className="absolute inset-0 border-t border-primary/30 blur-[1px]" />
         <div className="absolute inset-0 border-t border-primary/20" />
         

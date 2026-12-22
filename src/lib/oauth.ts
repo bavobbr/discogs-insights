@@ -1,3 +1,6 @@
+/** Overridden by the e2e tests, which run against a mock server. */
+export const API_URL = process.env.DISCOGS_API_URL || 'https://api.discogs.com';
+
 const CONSUMER_KEY = process.env.DISCOGS_CONSUMER_KEY;
 const CONSUMER_SECRET = process.env.DISCOGS_CONSUMER_SECRET;
 const CALLBACK_URL = process.env.DISCOGS_CALLBACK_URL || 'http://localhost:3000/api/auth/callback';
@@ -32,7 +35,7 @@ export async function getRequestToken(): Promise<OAuthSession> {
     `oauth_callback="${encodeURIComponent(CALLBACK_URL)}"`
   ].join(', ');
 
-  const res = await fetch('https://api.discogs.com/oauth/request_token', {
+  const res = await fetch(`${API_URL}/oauth/request_token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -69,7 +72,7 @@ export async function getAccessToken(oauthToken: string, oauthTokenSecret: strin
     `oauth_verifier="${oauthVerifier}"`
   ].join(', ');
 
-  const res = await fetch('https://api.discogs.com/oauth/access_token', {
+  const res = await fetch(`${API_URL}/oauth/access_token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -105,7 +108,7 @@ export async function getIdentity(token: string, secret: string) {
     `oauth_token="${token}"`
   ].join(', ');
 
-  const res = await fetch('https://api.discogs.com/oauth/identity', {
+  const res = await fetch(`${API_URL}/oauth/identity`, {
     headers: {
       'Authorization': authHeader,
       'User-Agent': 'VinylPulse/1.0',

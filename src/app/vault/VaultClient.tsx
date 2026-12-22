@@ -120,7 +120,7 @@ export function VaultClient() {
         
         {/* Progress Header / Integrity Meter — only shown while scanning */}
         {isSyncingVault && (
-          <div className="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-surface-container-low/30 border border-white/5 backdrop-blur-sm">
+          <div className="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-surface-container-low/30 border border-white/5 backdrop-blur-xs">
              <div className="flex justify-between items-center mb-4">
                 <span className="font-headline font-bold text-[10px] tracking-[0.2em] text-on-surface-variant uppercase">Archive Integrity</span>
                 <span className="font-headline font-black text-sm text-primary">
@@ -133,7 +133,7 @@ export function VaultClient() {
                   className="absolute top-0 left-0 h-full bg-primary transition-all duration-700 ease-out shadow-[0_0_12px_rgba(255,79,0,0.5)]"
                   style={{ width: `${vaultTotalCount > 0 ? (vaultScannedCount / vaultTotalCount) * 100 : 0}%` }}
                 />
-                <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+                <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
              </div>
 
              <div className="mt-4 flex justify-between items-center text-[10px] font-headline font-bold uppercase tracking-widest text-on-surface-variant/60">
@@ -150,9 +150,9 @@ export function VaultClient() {
       {/* The Grails Section - Focus 3 */}
       <section className="mb-32">
         <div className="flex items-center gap-4 mb-16 px-4">
-          <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-primary/30" />
+          <div className="h-px flex-1 bg-linear-to-r from-transparent to-primary/30" />
           <h2 className="font-headline font-black text-2xl uppercase tracking-widest text-primary">The Grails</h2>
-          <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-primary/30" />
+          <div className="h-px flex-1 bg-linear-to-l from-transparent to-primary/30" />
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-16 md:gap-8 px-4 lg:px-12 mb-20">
@@ -202,7 +202,7 @@ export function VaultClient() {
                       const ratio = d ? (d.community.want / d.community.have).toFixed(1) : '?';
                       return (
                         <div key={c.id} className="flex items-center gap-6 group cursor-pointer" onClick={() => openRelease(c, 'most_coveted')}>
-                          <div className="w-16 h-16 relative flex-shrink-0 bg-surface-container overflow-hidden rounded-sm group-hover:scale-105 transition-transform">
+                          <div className="w-16 h-16 relative shrink-0 bg-surface-container overflow-hidden rounded-xs group-hover:scale-105 transition-transform">
                              {c.basic_information.cover_image && (
                                <Image 
                                  src={c.basic_information.cover_image} 
@@ -238,7 +238,7 @@ export function VaultClient() {
                 {hiddenGems.length > 0 ? (
                   hiddenGems.map(c => (
                     <div key={c.id} className="flex items-center gap-3 group cursor-pointer" onClick={() => openRelease(c, 'hidden_gems')}>
-                      <div className="w-10 h-10 sm:w-16 sm:h-16 relative flex-shrink-0 bg-surface-container overflow-hidden rounded-sm group-hover:scale-105 transition-transform">
+                      <div className="w-10 h-10 sm:w-16 sm:h-16 relative shrink-0 bg-surface-container overflow-hidden rounded-xs group-hover:scale-105 transition-transform">
                          {c.basic_information.cover_image && (
                            <Image
                              src={c.basic_information.cover_image}
@@ -253,7 +253,7 @@ export function VaultClient() {
                          <p className="font-headline font-bold text-sm uppercase truncate text-on-surface">{c.basic_information.title}</p>
                          <p className="font-body text-xs italic text-on-surface-variant truncate">{c.basic_information.artists[0]?.name}</p>
                       </div>
-                      <div className="flex gap-0.5 flex-shrink-0">
+                      <div className="flex gap-0.5 shrink-0">
                          {[...Array(Math.max(1, c.rating || 1))].map((_, i) => (
                            <span key={i} className="material-symbols-outlined text-[10px] leading-none text-tertiary">star</span>
                          ))}

@@ -1,4 +1,4 @@
-import { getOAuthHeader } from './oauth';
+import { API_URL, getOAuthHeader } from './oauth';
 import { enqueueDiscogsRequest } from './rateLimiter';
 
 export interface DiscogsAuth {
@@ -86,7 +86,6 @@ export interface CollectionResponse {
 }
 
 const DEFAULT_USERNAME = process.env.DISCOGS_USERNAME || 'bavobbr';
-const API_URL = 'https://api.discogs.com';
 
 function getAuthHeaders(auth?: DiscogsAuth) {
   const method = auth?.method || 'pat';

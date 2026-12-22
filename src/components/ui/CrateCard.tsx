@@ -30,7 +30,7 @@ export function CrateCard({
 
   const CardContent = (
     <div className={`flex flex-col gap-2 ${offset ? 'mt-8' : ''}`}>
-      <div className="aspect-square bg-surface-container-high relative overflow-hidden group rounded-sm hover:-translate-y-1 transition-transform duration-300">
+      <div className="aspect-square bg-surface-container-high relative overflow-hidden group rounded-xs hover:-translate-y-1 transition-transform duration-300">
         {imageUrl ? (
           <Image
             alt="Album art"
@@ -46,7 +46,7 @@ export function CrateCard({
         )}
 
         {/* Hover Overlay containing meta-data (Desktop Only) */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/60 opacity-0 group-hover:opacity-100 transition-all duration-300 p-3 hidden md:flex flex-col justify-between cursor-pointer">
+        <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/30 to-black/60 opacity-0 group-hover:opacity-100 transition-all duration-300 p-3 hidden md:flex flex-col justify-between cursor-pointer">
 
           <div className="flex flex-col gap-1 text-[#E5E2E1] opacity-0 group-hover:opacity-100 -translate-y-2 group-hover:translate-y-0 transition-all duration-500 delay-75">
             {decadeStr && <span className="font-headline font-bold text-[10px] tracking-widest text-primary uppercase drop-shadow-md">{decadeStr}</span>}

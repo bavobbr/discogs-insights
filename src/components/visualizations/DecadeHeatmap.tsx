@@ -78,13 +78,13 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
               <div
                 key={decade.id}
                 onClick={() => openDecade(decade)}
-                className="relative bg-surface p-5 flex flex-col justify-between aspect-[2/1] col-span-2 group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md border border-surface-container-high hover:border-primary/50"
+                className="relative bg-surface p-5 flex flex-col justify-between aspect-2/1 col-span-2 group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md border border-surface-container-high hover:border-primary/50"
               >
 
                 {renderBackgroundMosaic(decade)}
 
                 {/* Overlay Gradient to protect legibility */}
-                <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/80 to-transparent pointer-events-none"></div>
+                <div className="absolute inset-0 bg-linear-to-t from-surface via-surface/80 to-transparent pointer-events-none"></div>
 
                 <div className="relative z-10 flex justify-between items-start">
                   <div>
@@ -96,7 +96,7 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
 
                 <div className="relative z-10 flex items-center justify-between gap-4 mt-auto">
                   <span className="font-headline font-black text-lg drop-shadow-md whitespace-nowrap">{decade.count} ITEMS</span>
-                  <div className="flex-grow h-1.5 bg-surface-container-highest/60 rounded-full overflow-hidden shadow-inner drop-shadow-md">
+                  <div className="grow h-1.5 bg-surface-container-highest/60 rounded-full overflow-hidden shadow-inner drop-shadow-md">
                     <div className="h-full bg-primary" style={{ width: `${decade.percentage}%` }}></div>
                   </div>
                   <span className="font-headline font-black text-lg drop-shadow-md">{decade.percentage.toFixed(1)}%</span>
@@ -116,7 +116,7 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
               {renderBackgroundMosaic(decade)}
 
               {/* Overlay Gradient to protect legibility */}
-              <div className="absolute inset-0 bg-gradient-to-b from-surface/80 via-transparent to-surface/90 pointer-events-none"></div>
+              <div className="absolute inset-0 bg-linear-to-b from-surface/80 via-transparent to-surface/90 pointer-events-none"></div>
 
               <div className="relative z-10 flex justify-between items-start p-4">
                 <span className={`font-headline font-black text-2xl ${decade.textClass} drop-shadow-md`}>{decade.label}</span>
@@ -125,7 +125,7 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
 
               <div className="relative z-10 flex items-center justify-between gap-3 p-4 mt-auto">
                 <span className="font-headline font-bold uppercase text-[10px] tracking-widest text-on-surface drop-shadow-md whitespace-nowrap">{decade.count} ITEMS</span>
-                <div className="flex-grow h-1 bg-surface-container-highest/60 rounded-full overflow-hidden shadow-inner drop-shadow-md opacity-70">
+                <div className="grow h-1 bg-surface-container-highest/60 rounded-full overflow-hidden shadow-inner drop-shadow-md opacity-70">
                   <div className="h-full bg-primary" style={{ width: `${decade.percentage}%` }}></div>
                 </div>
                 <span className="font-headline font-bold text-xs text-on-surface drop-shadow-md">{decade.percentage.toFixed(1)}%</span>

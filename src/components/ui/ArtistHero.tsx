@@ -17,7 +17,7 @@ export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
     >
       <div className="flex flex-col gap-2 mb-6">
         <span className="font-headline font-black text-[10px] tracking-[0.4em] text-on-surface opacity-40 uppercase">Collection M.V.P.</span>
-        <h2 className="font-headline font-black text-7xl md:text-9xl uppercase tracking-tighter leading-[0.8] transition-colors group-hover:text-primary">
+        <h2 className="font-headline font-black text-7xl md:text-9xl uppercase tracking-tighter leading-[0.8] md:leading-none transition-colors group-hover:text-primary">
           {artist.name}
         </h2>
       </div>
@@ -56,9 +56,9 @@ export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
 
         {/* Floating Turntable Pin (Decorative Element from Design) */}
         <div className="absolute -bottom-6 right-12 transform rotate-12 bg-[#131313] p-2 shadow-2xl border border-white/5 hidden md:block">
-          <div className="w-24 h-24 bg-[#0E0E0E] rounded-full flex items-center justify-center border-4 border-[#2A2A2A]">
+          <div className="w-24 h-24 bg-surface-container-lowest rounded-full flex items-center justify-center border-4 border-surface-container-high">
             <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-inner">
-              <div className="w-1.5 h-1.5 rounded-full bg-[#521300]"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-on-primary-container"></div>
             </div>
             {/* Spinning Groove lines */}
             <div className="absolute inset-0 rounded-full border border-white/5 animate-[spin_10s_linear_infinite]" />
@@ -66,7 +66,7 @@ export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
         </div>
       </div>
 
-      <p className="mt-10 font-body text-xl md:text-2xl italic text-on-surface/80 max-w-md border-l-4 border-primary pl-6 leading-relaxed">
+      <p className="mt-10 font-body text-xl md:text-2xl italic text-on-surface/80 max-w-md border-l-4 border-primary pl-6 leading-relaxed md:leading-8">
         &ldquo;The rhythm of the needle is the only pulse that matters.&rdquo;
       </p>
     </section>

@@ -1,8 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 
-export const runtime = 'edge';
-
 const BASE = 'https://vinyl-pulse.app';
 
 // Colours
@@ -12,7 +10,7 @@ const WHITE    = '#E5E2E1';
 const MUTED    = 'rgba(229,226,225,0.45)';
 const CARD_BG  = '#1E1E1E';
 
-// Cache font buffers across requests within the same edge instance
+// Cache font buffers across requests within the same server instance
 const fontBufferCache: Partial<Record<700 | 900, ArrayBuffer>> = {};
 
 async function loadFont(weight: 700 | 900): Promise<ArrayBuffer> {

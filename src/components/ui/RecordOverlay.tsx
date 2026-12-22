@@ -47,14 +47,14 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-4 sm:p-8 overflow-y-auto">
+    <div className="fixed inset-0 z-100 flex items-start sm:items-center justify-center p-4 sm:p-8 overflow-y-auto">
       {/* Animated Backdrop */}
       <div 
         className="fixed inset-0 bg-black/80 backdrop-blur-xl transition-opacity animate-in fade-in duration-500"
         onClick={onClose}
       />
       
-      <div className="relative w-full max-w-4xl z-10 flex flex-col md:flex-row bg-surface-container-lowest rounded-sm overflow-hidden shadow-2xl animate-in zoom-in-95 fade-in duration-300 my-auto">
+      <div className="relative w-full max-w-4xl z-10 flex flex-col md:flex-row bg-surface-container-lowest rounded-xs overflow-hidden shadow-2xl animate-in zoom-in-95 fade-in duration-300 my-auto">
         {/* Close Button */}
         <button 
           onClick={onClose}
@@ -81,7 +81,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
               </div>
             )}
             {/* Vinyl Shine Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent pointer-events-none mix-blend-overlay"></div>
+            <div className="absolute inset-0 bg-linear-to-tr from-transparent via-white/5 to-transparent pointer-events-none mix-blend-overlay"></div>
           </div>
         </div>
 
@@ -132,13 +132,13 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
               ))}
             </div>
           </div>
-          <div className="mb-10 p-4 rounded-xl bg-surface-container-low/40 border border-white/5 backdrop-blur-sm">
+          <div className="mb-10 p-4 rounded-xl bg-surface-container-low/40 border border-white/5 backdrop-blur-xs">
             <p className="font-headline font-bold uppercase text-[10px] text-primary/60 tracking-widest mb-4">MARKET INSIGHTS (SUGGESTED)</p>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col">
                 <span className="font-headline font-bold text-[8px] text-on-surface-variant/40 tracking-widest uppercase mb-1">Mint (M)</span>
                 {loadingSuggestions ? (
-                  <div className="h-6 w-16 bg-white/5 animate-pulse rounded-sm" />
+                  <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
                 ) : (
                   <span className="font-headline font-black text-xl text-primary">
                     {suggestions?.["Mint (M)"] ? `$${suggestions["Mint (M)"].value.toFixed(2)}` : 'N/A'}
@@ -148,7 +148,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
               <div className="flex flex-col">
                 <span className="font-headline font-bold text-[8px] text-on-surface-variant/40 tracking-widest uppercase mb-1">Near Mint (NM)</span>
                 {loadingSuggestions ? (
-                  <div className="h-6 w-16 bg-white/5 animate-pulse rounded-sm" />
+                  <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
                 ) : (
                   <span className="font-headline font-black text-xl text-secondary">
                     {suggestions?.["Near Mint (NM or M-)"] ? `$${suggestions["Near Mint (NM or M-)"].value.toFixed(2)}` : 'N/A'}
@@ -163,14 +163,14 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
               href={`https://www.discogs.com/release/${release.releaseId}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 px-8 py-4 bg-primary text-black font-headline font-black uppercase text-xs tracking-widest rounded-sm text-center hover:bg-primary/90 transition-all active:scale-[0.98] group flex items-center justify-center gap-2"
+              className="flex-1 px-8 py-4 bg-primary text-black font-headline font-black uppercase text-xs tracking-widest rounded-xs text-center hover:bg-primary/90 transition-all active:scale-[0.98] group flex items-center justify-center gap-2"
             >
               EXPLORE ON DISCOGS
               <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">open_in_new</span>
             </a>
             <button 
               onClick={onClose}
-              className="px-8 py-4 border border-surface-container-highest text-on-surface-variant font-headline font-bold uppercase text-xs tracking-widest rounded-sm hover:bg-surface-container-high transition-all active:scale-[0.98]"
+              className="px-8 py-4 border border-surface-container-highest text-on-surface-variant font-headline font-bold uppercase text-xs tracking-widest rounded-xs hover:bg-surface-container-high transition-all active:scale-[0.98]"
             >
               CLOSE
             </button>

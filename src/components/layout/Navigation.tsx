@@ -48,11 +48,11 @@ export function TopAppBar() {
 
   return (
     <>
-    <header className="fixed top-0 w-full z-50 bg-[#131313]/80 backdrop-blur-xl border-b border-[#E5E2E1]/5 text-shadow-sm">
-      <div className="max-w-screen-2xl mx-auto flex justify-between items-center px-6 py-3">
+    <header className="fixed top-0 w-full z-50 bg-[#131313]/80 backdrop-blur-xl border-b border-[#E5E2E1]/5">
+      <div className="max-w-(--breakpoint-2xl) mx-auto flex justify-between items-center px-6 py-3">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-8 h-8 flex items-center justify-center bg-primary rounded-sm transform rotate-45 shadow-lg group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 flex items-center justify-center bg-primary rounded-xs transform rotate-45 shadow-lg group-hover:scale-105 transition-transform">
                <span className="material-symbols-outlined text-surface text-xl -rotate-45 font-bold">graphic_eq</span>
             </div>
             <h1 className="text-xl font-black tracking-tighter text-[#E5E2E1] uppercase font-headline">VINYL PULSE</h1>
@@ -192,8 +192,8 @@ export function TopAppBar() {
 
       {/* Mobile Sync Banner — lg:hidden */}
       {isAnySyncing && (
-        <div className="lg:hidden px-6 py-1.5 flex items-center gap-3 bg-surface/60 backdrop-blur-sm border-t border-white/5">
-          <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse flex-shrink-0" />
+        <div className="lg:hidden px-6 py-1.5 flex items-center gap-3 bg-surface/60 backdrop-blur-xs border-t border-white/5">
+          <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse shrink-0" />
           <span className="font-headline font-bold text-[9px] uppercase tracking-widest text-on-surface-variant truncate">
             {isSyncing
               ? `Loading collection · ${syncedCount} / ${totalItems} records`
@@ -217,10 +217,10 @@ export function TopAppBar() {
       )}
 
       {/* The Pulse Line (Global Progress indicator) */}
-      <div className="absolute bottom-0 left-0 w-full h-[1px] bg-transparent overflow-hidden">
+      <div className="absolute bottom-0 left-0 w-full h-px bg-transparent overflow-hidden">
         {isAnySyncing && (
           <div
-            className="h-full bg-gradient-to-r from-transparent via-primary to-transparent shadow-[0_0_8px_rgba(255,79,0,0.8)] transition-all duration-500 ease-out"
+            className="h-full bg-linear-to-r from-transparent via-primary to-transparent shadow-[0_0_8px_rgba(255,79,0,0.8)] transition-all duration-500 ease-out"
             style={{
               width: `${progress || (isSyncingMasters ? (masterSyncedCount / Math.max(1, masterTotalCount)) * 100 : 0) || (isSyncingVault ? (vaultScannedCount / Math.max(1, vaultTotalCount)) * 100 : 0)}%`,
               transform: `translateX(${-100 + (progress || (isSyncingMasters ? (masterSyncedCount / Math.max(1, masterTotalCount)) * 100 : 0) || (isSyncingVault ? (vaultScannedCount / Math.max(1, vaultTotalCount)) * 100 : 0))}%)`
@@ -250,7 +250,7 @@ export function BottomNavBar() {
   };
 
   return (
-    <nav className="lg:hidden fixed bottom-0 w-full flex justify-around items-center h-20 px-8 pb-safe bg-[#2A2A2A]/90 backdrop-blur-2xl z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] border-t border-[#E5E2E1]/10">
+    <nav className="lg:hidden fixed bottom-0 w-full flex justify-around items-center h-20 px-8 pb-safe bg-surface-container-high/90 backdrop-blur-2xl z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] border-t border-[#E5E2E1]/10">
       <Link href="/" className={getNavClass("/")}>
         <span className="material-symbols-outlined" style={getIconStyle("/")}>grid_view</span>
         <span className="font-headline font-bold uppercase text-[8px] tracking-widest">COLLECTION</span>

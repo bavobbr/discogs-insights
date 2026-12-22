@@ -79,7 +79,7 @@ function StatSection({
           <button
             key={item.name}
             onClick={() => onSelect(item, `${info.label}: ${item.name}`)}
-            className="w-full py-2.5 px-1 flex items-center justify-between group hover:bg-white/[0.03] transition-colors duration-150 text-left rounded-sm"
+            className="w-full py-2.5 px-1 flex items-center justify-between group hover:bg-white/3 transition-colors duration-150 text-left rounded-xs"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="font-label font-black text-[9px] text-on-surface/25 tabular-nums w-4 shrink-0">
@@ -166,9 +166,9 @@ export function GenreClient() {
         {topVibrations && (
           <section className="lg:col-span-5 space-y-8">
             <div className="flex items-center gap-4 mb-8">
-              <div className="h-[1px] flex-grow bg-surface-container-high"></div>
-              <h3 className="font-headline font-bold uppercase text-xs tracking-[0.3em] text-on-surface-variant flex-shrink-0">Analytics</h3>
-              <div className="h-[1px] flex-grow bg-surface-container-high"></div>
+              <div className="h-px grow bg-surface-container-high"></div>
+              <h3 className="font-headline font-bold uppercase text-xs tracking-[0.3em] text-on-surface-variant shrink-0">Analytics</h3>
+              <div className="h-px grow bg-surface-container-high"></div>
             </div>
 
             <StatSection statKey="topGenres" items={topVibrations.topGenres} onSelect={handleSelect} />

@@ -61,7 +61,7 @@ export function DashboardClient() {
                 {totalItems || '—'}
               </span>
               {totalItems > 0 && (
-                <div className="px-2 py-0.5 bg-primary/10 rounded-sm">
+                <div className="px-2 py-0.5 bg-primary/10 rounded-xs">
                   <span className="font-headline font-bold text-[10px] text-primary uppercase">RECORDS</span>
                 </div>
               )}
@@ -75,7 +75,7 @@ export function DashboardClient() {
                 {collectionValue?.median || '—'}
               </span>
               {collectionValue && (
-                <div className="px-2 py-0.5 bg-secondary/10 rounded-sm">
+                <div className="px-2 py-0.5 bg-secondary/10 rounded-xs">
                   <span className="font-headline font-bold text-[10px] text-secondary uppercase">MEDIAN</span>
                 </div>
               )}
@@ -89,7 +89,7 @@ export function DashboardClient() {
                 {isSyncing ? `${progress}%` : totalItems > 0 ? '100%' : '—'}
               </span>
               {totalItems > 0 && (
-                <div className="px-2 py-0.5 bg-tertiary/10 rounded-sm">
+                <div className="px-2 py-0.5 bg-tertiary/10 rounded-xs">
                   <span className="font-headline font-bold text-[10px] text-tertiary uppercase">
                     {isSyncing ? 'SYNCING' : 'SYNCED'}
                   </span>
@@ -107,7 +107,7 @@ export function DashboardClient() {
       <section className="mb-12">
         <div className="flex justify-between items-end mb-8">
           <div>
-            <h2 className="font-headline font-black text-3xl sm:text-4xl lg:text-5xl uppercase tracking-tighter leading-none">Recent Additions</h2>
+            <h2 className="font-headline font-black text-3xl sm:text-4xl lg:text-5xl uppercase tracking-tighter leading-none sm:leading-10 lg:leading-none">Recent Additions</h2>
             <p className="font-body italic text-lg text-on-surface-variant mt-2">Freshly unboxed and cataloged in your rotation</p>
           </div>
         </div>

@@ -55,7 +55,7 @@ export function ArtistClient() {
   const listArtists = artistData.slice(5, 15);
 
   return (
-    <div className="pt-24 pb-32 px-6 max-w-screen-xl mx-auto">
+    <div className="pt-24 pb-32 px-6 max-w-(--breakpoint-xl) mx-auto">
       {/* Hero Section */}
       <ArtistHero artist={mvp} onClick={handleArtistClick} />
 
@@ -91,7 +91,7 @@ export function ArtistClient() {
 
       {/* Ranking List Section */}
       <div className="space-y-4 mb-20">
-        <h2 className="font-headline font-black text-4xl uppercase tracking-tighter mb-8 border-b-4 border-surface-container-highest pb-4 inline-block">
+        <h2 className="font-headline font-black text-4xl uppercase tracking-tighter mb-12 border-b-4 border-surface-container-highest pb-4 inline-block">
           Deep Stack
         </h2>
         
@@ -114,7 +114,7 @@ export function ArtistClient() {
             <div className="font-headline text-[10px] font-black uppercase tracking-[0.3em] text-primary">COLLECTION STATS</div>
             <div className="font-headline font-black text-4xl tracking-tighter uppercase">{artistData.length} TOTAL ARTISTS</div>
           </div>
-          <div className="w-14 h-14 bg-primary-container rounded-sm flex items-center justify-center shadow-lg transform hover:rotate-12 transition-transform cursor-help">
+          <div className="w-14 h-14 bg-primary-container rounded-xs flex items-center justify-center shadow-lg transform hover:rotate-12 transition-transform cursor-help">
             <span className="material-symbols-outlined text-3xl text-on-primary-container font-bold">analytics</span>
           </div>
         </div>

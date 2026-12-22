@@ -12,7 +12,7 @@ interface ArtistCardProps {
 }
 
 export function ArtistCard({ artist, rank, aspect = 'square', delay = 0, onClick }: ArtistCardProps) {
-  const aspectClass = aspect === 'square' ? 'aspect-square' : 'aspect-[3/4]';
+  const aspectClass = aspect === 'square' ? 'aspect-square' : 'aspect-3/4';
   const rankLabel = rank < 10 ? `#0${rank}` : `#${rank}`;
 
   return (
@@ -41,11 +41,11 @@ export function ArtistCard({ artist, rank, aspect = 'square', delay = 0, onClick
         </div>
 
         {/* Subtle Overlay on Hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
       </div>
 
       <div className="space-y-1">
-        <h3 className="font-headline font-black text-xl md:text-2xl uppercase leading-none tracking-tight group-hover:text-primary transition-colors">
+        <h3 className="font-headline font-black text-xl md:text-2xl uppercase leading-none md:leading-8 tracking-tight group-hover:text-primary transition-colors">
           {artist.name}
         </h3>
         
