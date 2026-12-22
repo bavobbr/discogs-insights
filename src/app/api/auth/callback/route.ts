@@ -1,54 +1,30 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getAccessToken, getIdentity } from '@/lib/oauth';
+import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
+import { getAccessToken, getIdentity } from '@/lib/oauth';
+import { redirectTo } from '@/lib/apiResponses';
+import { writeSession } from '@/lib/session';
 
+/** Discogs sends the user back here after they authorized, or refused, the app. */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const oauthToken = searchParams.get('oauth_token');
-  const oauthVerifier = searchParams.get('oauth_verifier');
+  if (searchParams.has('denied')) return redirectTo('/?auth=cancelled');
 
-  if (!oauthToken || !oauthVerifier) {
-    return NextResponse.json({ error: 'Missing OAuth parameters' }, { status: 400 });
-  }
-
+  const requestToken = searchParams.get('oauth_token');
+  const verifier = searchParams.get('oauth_verifier');
   const cookieStore = await cookies();
-  const oauthTokenSecret = cookieStore.get('discogs_request_token_secret')?.value;
-
-  if (!oauthTokenSecret) {
-    return NextResponse.json({ error: 'OAuth session expired or invalid' }, { status: 400 });
-  }
+  const requestSecret = cookieStore.get('discogs_request_token_secret')?.value;
+  if (!requestToken || !verifier || !requestSecret) return redirectTo('/?auth=failed');
 
   try {
     // 3rd Leg: Exchange request token for access token
-    const { oauth_token, oauth_token_secret } = await getAccessToken(oauthToken, oauthTokenSecret, oauthVerifier);
+    const { oauth_token: token, oauth_token_secret: secret } = await getAccessToken(requestToken, requestSecret, verifier);
+    const { username } = await getIdentity(token, secret);
 
-    // Get the user identity (username)
-    const identity = await getIdentity(oauth_token, oauth_token_secret);
-    const username = identity.username;
-
-    // Securely store the access token, secret, and username in a cookie
-    const sessionData = JSON.stringify({
-      token: oauth_token,
-      secret: oauth_token_secret,
-      username,
-    });
-
-    // Set permanent session cookie
-    cookieStore.set('discogs_session', sessionData, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 30, // 30 days
-    });
-
-    // Clean up request token secret
+    await writeSession({ token, secret, username });
     cookieStore.delete('discogs_request_token_secret');
-
-    // Redirect to home or vault
-    return NextResponse.redirect(new URL('/?oauth_success=1', request.url));
+    return redirectTo('/?oauth_success=1');
   } catch (error) {
     console.error('OAuth Callback Error:', error);
-    return NextResponse.json({ error: 'Failed to complete authentication' }, { status: 500 });
+    return redirectTo('/?auth=failed');
   }
 }

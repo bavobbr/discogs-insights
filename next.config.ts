@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // One address, because every address has its own cookies and so its own Discogs login
+  redirects: async () => [
+    {
+      source: '/:path*',
+      has: [{ type: 'host', value: 'discogs-insights.vercel.app' }],
+      destination: 'https://vinyl-pulse.app/:path*',
+      permanent: false,
+    },
+  ],
   images: {
     remotePatterns: [
       {

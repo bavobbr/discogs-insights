@@ -1,18 +1,11 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { readSession, writeSession } from '@/lib/session';
 
+/** Asked once per page load, which makes it the place to extend the login. */
 export async function GET() {
-  const cookieStore = await cookies();
-  const session = cookieStore.get('discogs_session')?.value;
+  const session = await readSession();
+  if (!session) return NextResponse.json({ authenticated: false });
 
-  if (!session) {
-    return NextResponse.json({ authenticated: false });
-  }
-
-  try {
-    const { username } = JSON.parse(session);
-    return NextResponse.json({ authenticated: true, username });
-  } catch {
-    return NextResponse.json({ authenticated: false });
-  }
+  await writeSession(session);
+  return NextResponse.json({ authenticated: true, username: session.username });
 }

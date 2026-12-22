@@ -72,6 +72,10 @@ createServer(async (req, res) => {
     res.end('oauth_token=mock-request-token&oauth_token_secret=mock-request-secret');
     return;
   }
+  if (url.pathname.endsWith('/oauth/access_token')) {
+    res.end('oauth_token=mock-access-token&oauth_token_secret=mock-access-secret');
+    return;
+  }
   const json = (/** @type {number} */ status, /** @type {unknown} */ body, headers = {}) =>
     res.writeHead(status, { 'Content-Type': 'application/json', ...headers }).end(JSON.stringify(body));
 
@@ -83,6 +87,8 @@ createServer(async (req, res) => {
   const [, server, path] = url.pathname.match(/^\/(plain|cached)(\/.*)$/) ?? [];
   if (!server) return json(404, { message: 'Not mocked' });
   if (path === '/calls') return json(200, calls[server]);
+  if (path === '/oauth/identity') return json(200, { username: 'mock-user' });
+  if (req.headers.authorization?.includes('oauth_token="revoked"')) return json(401, { message: 'Invalid token.' });
 
   calls[server].push(path);
   const failure = failOnce.get(path);

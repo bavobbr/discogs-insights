@@ -37,9 +37,20 @@ const DiscogsSyncContext = createContext<DiscogsSyncContextType | undefined>(und
 
 const SAVE_EVERY = 5; // records
 
+/** Calls one of our Discogs routes when its turn comes. */
+async function fetchFromDiscogs(url: string): Promise<Response> {
+  const res = await enqueueDiscogsRequest(() => fetch(url));
+  if (res.status === 401) {
+    // The server has ended the login. Load the page again to continue as a guest, with a message.
+    window.location.replace('/?auth=expired');
+    throw new Error('Discogs login is no longer valid');
+  }
+  return res;
+}
+
 async function fetchCollectionPage(page: number, { generation = 0, force = false } = {}): Promise<CollectionResponse> {
   const url = `/api/discogs/sync?page=${page}&per_page=${COLLECTION_PAGE_SIZE}&generation=${generation}${force ? '&force=true' : ''}`;
-  const res = await enqueueDiscogsRequest(() => fetch(url));
+  const res = await fetchFromDiscogs(url);
   if (!res.ok) throw new Error(`Collection page ${page} failed: ${res.status}`);
   return res.json();
 }
@@ -107,7 +118,7 @@ async function fetchDetails<T>(type: 'master' | 'release', ids: number[], onBatc
   };
   try {
     for (const id of ids.filter(id => !(id in cached))) {
-      const res = await enqueueDiscogsRequest(() => fetch(`/api/discogs/${type}/${id}`));
+      const res = await fetchFromDiscogs(`/api/discogs/${type}/${id}`);
       if (res.ok) batch[id] = await res.json();
       if (++count === SAVE_EVERY) flush();
     }
@@ -152,7 +163,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
   // Works with both OAuth and the guest token. Runs in the background.
   const loadCollectionValue = useCallback(() => {
-    enqueueDiscogsRequest(() => fetch('/api/discogs/collection-value'))
+    fetchFromDiscogs('/api/discogs/collection-value')
       .then(res => (res.ok ? res.json() : null))
       .then(value => { if (value) setCollectionValue(value); })
       .catch(() => {});

@@ -2,7 +2,7 @@
 
 A progressive web application (PWA) built to analyze, visualize, and explore your Discogs vinyl collection with a premium, data-driven aesthetic.
 
-🌐 **Live Demo**: [discogs-insights.vercel.app](https://discogs-insights.vercel.app)
+🌐 **Live Demo**: [vinyl-pulse.app](https://vinyl-pulse.app)
 
 ---
 
@@ -29,7 +29,8 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 ### 🔐 Multi-User Authentication (OAuth 1.0a)
 - Users can **Connect their own Discogs account** via OAuth 1.0a to view personalized collection insights.
 - A **Guest / Demo Mode** (backed by a pre-configured Personal Access Token) is available immediately without login.
-- Auth sessions are stored in secure **HTTP-only cookies** — tokens never reach the client.
+- Auth sessions are stored in secure **HTTP-only cookies** — tokens never reach the client. Every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs.
+- A login that was cancelled, failed or revoked on Discogs returns to the guest view with a message.
 - The nav bar shows the authenticated username and allows one-click logout.
 
 ### ⚡ Pulse Sync Engine
@@ -259,7 +260,7 @@ Set the following environment variables in your **Vercel project settings**:
 | `DISCOGS_USERNAME` | Discogs username for the demo/guest account |
 | `DISCOGS_CONSUMER_KEY` | OAuth app consumer key |
 | `DISCOGS_CONSUMER_SECRET` | OAuth app consumer secret |
-| `DISCOGS_CALLBACK_URL` | Production callback URL, e.g. `https://discogs-insights.vercel.app/api/auth/callback` |
+| `DISCOGS_CALLBACK_URL` | Production callback URL, e.g. `https://vinyl-pulse.app/api/auth/callback` |
 | `GEMINI_KEY` | Google AI Studio API key (for Sonic Persona text + image generation) |
 | `KV_REST_API_URL` | Vercel KV REST endpoint — used for rate limiting state and persona JSON storage |
 | `KV_REST_API_TOKEN` | Vercel KV auth token (provisioned automatically when you add a KV store to your project) |

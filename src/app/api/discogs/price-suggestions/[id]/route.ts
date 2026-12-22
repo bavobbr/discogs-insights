@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchPriceSuggestions, DiscogsAuth } from '@/lib/discogs';
-import { RateLimitError } from '@/lib/rateLimiter';
-import { cookies } from 'next/headers';
+import { fetchPriceSuggestions } from '@/lib/discogs';
+import { discogsErrorResponse } from '@/lib/apiResponses';
+import { readAuth } from '@/lib/session';
 
 export async function GET(
   _request: NextRequest,
@@ -14,23 +14,7 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid Release ID' }, { status: 400 });
   }
 
-  const cookieStore = await cookies();
-  const session = cookieStore.get('discogs_session')?.value;
-  let auth: DiscogsAuth | undefined;
-
-  if (session) {
-    try {
-      const parsed = JSON.parse(session);
-      auth = { 
-        token: parsed.token, 
-        secret: parsed.secret, 
-        username: parsed.username, 
-        method: 'oauth' 
-      };
-    } catch (e) {
-      console.error('Failed to parse discogs session cookie:', e);
-    }
-  }
+  const auth = await readAuth();
 
   try {
     const data = await fetchPriceSuggestions(id, auth);
@@ -42,13 +26,6 @@ export async function GET(
 
     return NextResponse.json(data);
   } catch (error) {
-    if (error instanceof RateLimitError) {
-      return NextResponse.json(
-        { error: 'Rate limited', retryAfterMs: error.retryAfterMs },
-        { status: 429, headers: { 'Retry-After': String(Math.ceil(error.retryAfterMs / 1000)) } }
-      );
-    }
-    console.error('Price suggestion API Error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return discogsErrorResponse(error, 'Price suggestions');
   }
 }

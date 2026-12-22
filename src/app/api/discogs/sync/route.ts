@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DEFAULT_USERNAME, fetchCollection, DiscogsAuth } from '@/lib/discogs';
-import { RateLimitError } from '@/lib/rateLimiter';
-import { cookies } from 'next/headers';
+import { DEFAULT_USERNAME, fetchCollection } from '@/lib/discogs';
+import { discogsErrorResponse } from '@/lib/apiResponses';
+import { readAuth } from '@/lib/session';
 import { readCollectionPage, writeCollectionPage } from '@/lib/discogsCache';
 import { CACHE_HIT, COLLECTION_PAGE_SIZE } from '@/lib/cachePolicy';
 
@@ -13,23 +13,7 @@ export async function GET(request: NextRequest) {
   const generation = parseInt(searchParams.get('generation') || '0', 10);
   const force = searchParams.get('force') === 'true';
 
-  const cookieStore = await cookies();
-  const session = cookieStore.get('discogs_session')?.value;
-  let auth: DiscogsAuth | undefined;
-
-  if (session) {
-    try {
-      const parsed = JSON.parse(session);
-      auth = { 
-        token: parsed.token, 
-        secret: parsed.secret, 
-        username: parsed.username, 
-        method: 'oauth' 
-      };
-    } catch (e) {
-      console.error('Failed to parse discogs session cookie:', e);
-    }
-  }
+  const auth = await readAuth();
 
   // Guests all see the same collection, so they share a cached copy. Signed-in users get their own, live.
   const isCacheable = !auth && perPage === COLLECTION_PAGE_SIZE;
@@ -78,13 +62,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data);
   } catch (error) {
-    if (error instanceof RateLimitError) {
-      return NextResponse.json(
-        { error: 'Rate limited', retryAfterMs: error.retryAfterMs },
-        { status: 429, headers: { 'Retry-After': String(Math.ceil(error.retryAfterMs / 1000)) } }
-      );
-    }
-    console.error('Sync API Error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return discogsErrorResponse(error, 'Collection');
   }
 }

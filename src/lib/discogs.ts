@@ -91,8 +91,12 @@ export const DEFAULT_USERNAME = process.env.DISCOGS_USERNAME || 'bavobbr';
 
 const DEFAULT_RETRY_MS = 10_000;
 
-/** Discogs itself says we are too fast: have the browser wait and try again, instead of calling it a failure. */
-function throwIfRateLimited(res: Response) {
+/** Discogs no longer accepts the user's login, for example because they revoked it in their settings. */
+export class LoginRevokedError extends Error {}
+
+/** Refusals that need more than "it failed": too fast means wait and try again, a revoked login means log out. */
+function throwIfRefused(res: Response, auth?: DiscogsAuth) {
+  if (res.status === 401 && auth?.method === 'oauth') throw new LoginRevokedError('Discogs login is no longer valid');
   if (res.status !== 429) return;
   const seconds = Number(res.headers.get('Retry-After'));
   throw new RateLimitError(seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_MS);
@@ -143,7 +147,7 @@ export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perP
       // Next's own cache serves outdated answers while it refreshes. All caching is in discogsCache.ts.
       cache: 'no-store',
     });
-    throwIfRateLimited(res);
+    throwIfRefused(res, auth);
     if (!res.ok) {
       console.error(`Failed to fetch collection from Discogs: ${res.statusText}`);
       return null;
@@ -166,7 +170,7 @@ export async function fetchReleaseDetails(id: number, auth?: DiscogsAuth): Promi
       headers,
       cache: 'no-store',
     });
-    throwIfRateLimited(res);
+    throwIfRefused(res, auth);
 
     if (!res.ok) {
       console.warn(`Failed to fetch release ${id}: ${res.statusText}`);
@@ -206,7 +210,7 @@ export async function fetchMasterYear(masterId: number, auth?: DiscogsAuth): Pro
       headers,
       cache: 'no-store',
     });
-    throwIfRateLimited(res);
+    throwIfRefused(res, auth);
 
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Failed to fetch master ${masterId}: ${res.status} ${res.statusText}`);
@@ -230,7 +234,7 @@ export async function fetchPriceSuggestions(id: number, auth?: DiscogsAuth): Pro
         headers,
         cache: 'no-store'
       });
-      throwIfRateLimited(res);
+      throwIfRefused(res, auth);
 
       if (!res.ok) {
         if (res.status === 404) return null;
@@ -242,7 +246,7 @@ export async function fetchPriceSuggestions(id: number, auth?: DiscogsAuth): Pro
       console.log(`[Discogs API] Price suggestions for ${id}:`, Object.keys(data));
       return data;
     } catch (error) {
-      if (error instanceof RateLimitError) throw error;
+      if (error instanceof RateLimitError || error instanceof LoginRevokedError) throw error;
       console.error('Price suggestions fetch error:', error);
       return null;
     }
@@ -461,7 +465,7 @@ export async function fetchCollectionValue(auth?: DiscogsAuth): Promise<Collecti
       headers,
       cache: 'no-store',
     });
-    throwIfRateLimited(res);
+    throwIfRefused(res, auth);
 
     if (!res.ok) {
       console.error(`Failed to fetch collection value: ${res.statusText}`);
