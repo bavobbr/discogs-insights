@@ -13,7 +13,7 @@ test('dashboard shows the whole collection, newest first', async ({ page, userna
   await expect(cards.first()).toContainText('Newest Arrival');
 
   // Signed-in users see their name in the profile menu
-  await page.getByRole('button', { name: username!.slice(0, 2).toUpperCase(), exact: true }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
   await expect(page.getByText(username!)).toBeVisible();
 });
 
@@ -23,7 +23,7 @@ test.describe('guest mode', () => {
   test('guest sees the default library and can connect Discogs', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('main').getByText('SYNCED', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'person', exact: true }).click();
+    await page.getByRole('button', { name: 'Account' }).click();
     await expect(page.getByText('Guest Mode')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Connect Discogs' })).toHaveAttribute('href', '/api/auth/login');
   });
@@ -47,7 +47,7 @@ test('genre page ranks genres and opens their records', async ({ page }) => {
   await rock.click();
   await expect(page.getByRole('heading', { name: 'Crate Digging' })).toBeVisible();
   await expect(page.getByText('1 / 3')).toBeVisible();
-  await page.getByRole('button', { name: 'chevron_right' }).last().click();
+  await page.getByRole('button', { name: 'Next record' }).click();
   await expect(page.getByText('2 / 3')).toBeVisible();
   await page.getByRole('button', { name: 'Close overlay' }).click();
   await expect(page.getByRole('heading', { name: 'Crate Digging' })).toBeHidden();

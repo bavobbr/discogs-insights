@@ -63,7 +63,7 @@ test('opening the guest menu does not start a Discogs login', async ({ page, con
   const logins: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/auth/login')) logins.push(r.url()); });
   await page.goto('/');
-  await page.getByRole('button', { name: 'person', exact: true }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('link', { name: 'Connect Discogs' }).hover();
   await page.waitForTimeout(1000);
   expect(logins).toEqual([]);
@@ -252,8 +252,23 @@ test('prices show the currency of the account', async ({ page }) => {
   await page.route('**/api/discogs/price-suggestions/*', (route) =>
     route.fulfill({ json: { 'Mint (M)': { currency: 'EUR', value: 31.34 } } }));
   await page.getByRole('link', { name: 'Collection', exact: true }).click();
-  await page.getByRole('button', { name: /Newest Arrival/ }).click();
+  await page.getByRole('button', { name: /^Album art.*Newest Arrival/ }).click();
   await expect(page.getByText('€31.34')).toBeVisible();
+});
+
+test('clicking beside a window closes it', async ({ page }) => {
+  await page.goto('/decades');
+  const golden = page.getByRole('button', { name: /Golden Era/ });
+  await expect(golden).toContainText('3 ITEMS');
+  await golden.click();
+  await expect(page.getByText('Crate Digging')).toBeVisible();
+  await page.mouse.click(15, 400);
+  await expect(page.getByText('Crate Digging')).toBeHidden();
+
+  await page.getByRole('button', { name: 'About Vinyl Pulse' }).click();
+  await expect(page.getByText('Made by')).toBeVisible();
+  await page.mouse.click(15, 400);
+  await expect(page.getByText('Made by')).toBeHidden();
 });
 
 test('artists are described by their own genres', async ({ page }) => {

@@ -39,7 +39,7 @@ function InfoTooltip({ text }: { text: string }) {
       >
         <span className="material-symbols-outlined text-[12px]">info</span>
       </button>
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface-container-highest rounded-xl p-3 shadow-[0_20px_40px_rgba(0,0,0,0.4)] pointer-events-none opacity-0 group-hover/tooltip:opacity-100 transition-opacity duration-200 z-50">
+      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface-container-highest rounded-xl p-3 shadow-[0_20px_40px_rgba(0,0,0,0.4)] pointer-events-none opacity-0 group-hover/tooltip:opacity-100 group-has-focus-visible/tooltip:opacity-100 transition-opacity duration-200 z-50">
         <p className="font-body text-xs text-on-surface/70 leading-relaxed">{text}</p>
         <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-surface-container-highest"></div>
       </div>

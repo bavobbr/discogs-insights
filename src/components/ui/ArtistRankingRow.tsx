@@ -1,6 +1,7 @@
 "use client";
 
 import { ArtistData } from '@/lib/discogs';
+import { pressable } from '@/lib/pressable';
 
 interface ArtistRankingRowProps {
   artist: ArtistData;
@@ -20,7 +21,7 @@ export function ArtistRankingRow({ artist, rank, onClick }: ArtistRankingRowProp
 
   return (
     <div 
-      onClick={() => onClick(artist)}
+      {...pressable(() => onClick(artist))}
       className="group flex items-center justify-between p-6 rounded-xl bg-surface-container-low hover:bg-surface-container-high cursor-pointer active:scale-[0.98] transition-all"
     >
       <div className="flex items-center gap-8">

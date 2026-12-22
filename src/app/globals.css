@@ -89,6 +89,12 @@
     min-height: max(800px, 100dvh);
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Shows where you are when using the keyboard. Mouse clicks and taps do not trigger it. */
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-secondary) 80%, transparent);
+    outline-offset: 3px;
+  }
 }
 
 /* Touch-optimized Interactive Elements */

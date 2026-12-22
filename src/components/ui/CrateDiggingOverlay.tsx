@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { DiscogsRelease } from '@/lib/discogs';
+import { Dialog } from './Dialog';
 import { trackCrateDigOpen, trackDiscogsLinkClick } from '@/lib/analytics';
 
 export interface CrateDiggingOverlayProps {
@@ -21,9 +22,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
   useEffect(() => {
-    document.body.style.overflow = 'hidden';
     trackCrateDigOpen(subtitle, releases.length);
-    return () => { document.body.style.overflow = ''; };
   }, []);
 
   const handleFlip = (dir: 'next' | 'prev') => {
@@ -44,6 +43,11 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
       }
       setIsFlipping(false);
     }, 300); // Matched with transition duration
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight') handleFlip('next');
+    if (e.key === 'ArrowLeft') handleFlip('prev');
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -83,8 +87,8 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
   }
 
   const overlay = (
-    <div className="fixed inset-0 z-60 pointer-events-none">
-      {/* Backdrop — handles click-outside-to-close */}
+    <Dialog label={`${title}: ${subtitle}`} onClose={onClose} onKeyDown={handleKeyDown} className="pointer-events-none">
+      {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/80 backdrop-blur-2xl transition-opacity animate-in fade-in duration-500 pointer-events-auto"
         onClick={onClose}
@@ -101,8 +105,12 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
 
       {/* Scrollable content — outer wrapper is pointer-events-none, inner content opts back in */}
       <div className="fixed inset-0 z-65 overflow-y-auto pointer-events-none">
-      {/* Centering wrapper — min-h-full so short content stays centered, scrolls when tall */}
-      <div className="relative min-h-full flex items-center justify-center p-6 pt-16 sm:p-12 pointer-events-auto">
+      {/* Centering wrapper — min-h-full so short content stays centered, scrolls when tall.
+          It covers the backdrop, so clicks beside the content land here. */}
+      <div
+        className="relative min-h-full flex items-center justify-center p-6 pt-16 sm:p-12 pointer-events-auto"
+        onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      >
       <div className="relative w-full max-w-lg z-10 flex flex-col items-center">
 
         {/* Header */}
@@ -174,7 +182,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
         </div>
 
         {/* Record Info */}
-        <div className="text-center w-full min-h-[100px] flex flex-col items-center">
+        <div aria-live="polite" className="text-center w-full min-h-[100px] flex flex-col items-center">
           <h4 className="font-headline font-black text-xl text-on-surface uppercase tracking-tight leading-none mb-1">
             {currentRelease?.basic_information.title}
           </h4>
@@ -186,8 +194,9 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
           <div className="flex items-center gap-8">
             <button
               onClick={() => handleFlip('prev')}
+              aria-label="Previous record"
               className={`w-12 h-12 rounded-xs bg-surface-container-high flex items-center justify-center hover:bg-surface-bright active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
-              disabled={isFlipping || releases.length <= 1}
+              disabled={releases.length <= 1}
             >
               <span className="material-symbols-outlined text-on-surface">chevron_left</span>
             </button>
@@ -204,8 +213,9 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
 
             <button
               onClick={() => handleFlip('next')}
+              aria-label="Next record"
               className={`w-12 h-12 rounded-xs bg-surface-container-high flex items-center justify-center hover:bg-surface-bright active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
-              disabled={isFlipping || releases.length <= 1}
+              disabled={releases.length <= 1}
             >
               <span className="material-symbols-outlined text-on-surface">chevron_right</span>
             </button>
@@ -221,7 +231,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
       </div>
       </div>
       </div>
-    </div>
+    </Dialog>
   );
 
   if (typeof document === 'undefined') return null;

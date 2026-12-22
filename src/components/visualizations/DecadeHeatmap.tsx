@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { DiscogsRelease } from '@/lib/discogs';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
+import { pressable } from '@/lib/pressable';
 
 export interface DecadeData {
   id: string;
@@ -77,8 +78,8 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
             return (
               <div
                 key={decade.id}
-                onClick={() => openDecade(decade)}
-                className="relative bg-surface-container-low p-5 flex flex-col justify-between aspect-2/1 col-span-2 group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md"
+                {...(decade.count > 0 && pressable(() => openDecade(decade)))}
+                className={`relative bg-surface-container-low p-5 flex flex-col justify-between aspect-2/1 col-span-2 group transition-transform overflow-hidden rounded-md ${decade.count > 0 ? 'cursor-pointer active:scale-95' : ''}`}
               >
 
                 {renderBackgroundMosaic(decade)}
@@ -109,8 +110,8 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
           return (
             <div
               key={decade.label}
-              onClick={() => openDecade(decade)}
-              className="relative bg-surface-container-low flex flex-col justify-between aspect-square group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md"
+              {...(decade.count > 0 && pressable(() => openDecade(decade)))}
+              className={`relative bg-surface-container-low flex flex-col justify-between aspect-square group transition-transform overflow-hidden rounded-md ${decade.count > 0 ? 'cursor-pointer active:scale-95' : ''}`}
             >
 
               {renderBackgroundMosaic(decade)}

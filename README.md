@@ -75,6 +75,9 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 ### 🔎 Search
 - Find records on the homepage by artist, title or label, and filter by genre and original decade. Works on the synced collection, so it costs no Discogs requests.
 
+### ⌨️ Keyboard
+- Everything works without a mouse: `Tab` and `Enter` to open, `←` `→` to flip through a crate, `Esc` to close or go back, `/` to search.
+
 ### 📦 Infinite Scroll Collection
 - Seamlessly browse your entire record crate with automatic pagination.
 - Smooth scroll-to-load, no "load more" button needed.

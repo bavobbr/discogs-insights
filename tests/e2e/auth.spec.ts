@@ -24,7 +24,7 @@ test.describe('signed out', () => {
     await page.goto(login.headers().location);
     await page.getByRole('link', { name: 'Authorize' }).click();
     await expect(page.getByRole('main').getByText('SYNCED', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'MO', exact: true }).click();
+    await page.getByRole('button', { name: 'Account' }).click();
     await expect(page.getByText('mock-user')).toBeVisible();
     expect(await daysLeft(page)).toBeGreaterThan(390);
   });
@@ -58,11 +58,11 @@ test('every visit extends the login', async ({ page, context, baseURL, username 
 
 test('logging out returns to the homepage of this site', async ({ page, baseURL }) => {
   await page.goto('/genre');
-  await page.getByRole('button', { name: 'TE', exact: true }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
   await skipCollection(page);
   await page.getByRole('button', { name: /Logout/ }).click();
   await expect(page).toHaveURL(`${baseURL}/`);
-  await page.getByRole('button', { name: 'person', exact: true }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
   await expect(page.getByText('Guest Mode')).toBeVisible();
   expect(await session(page)).toBeUndefined();
 });

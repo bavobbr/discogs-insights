@@ -29,7 +29,7 @@ export function CrateCard({
   };
 
   const CardContent = (
-    <div className={`flex flex-col gap-2 ${offset ? 'mt-8' : ''}`}>
+    <div className="flex flex-col gap-2">
       <div className="aspect-square bg-surface-container-high relative overflow-hidden group rounded-xs hover:-translate-y-1 transition-transform duration-300">
         {imageUrl ? (
           <Image
@@ -84,7 +84,7 @@ export function CrateCard({
   return (
     <button
       onClick={handlePress}
-      className="block w-full text-left appearance-none"
+      className={`block w-full self-start text-left appearance-none ${offset ? 'mt-8' : ''}`}
     >
       {CardContent}
     </button>

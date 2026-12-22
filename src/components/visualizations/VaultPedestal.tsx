@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import { DiscogsRelease, ReleaseDetails } from '@/lib/discogs';
 import { formatPrice } from '@/lib/format';
+import { pressable } from '@/lib/pressable';
 
 interface VaultPedestalProps {
   release: DiscogsRelease;
@@ -22,7 +23,7 @@ export function VaultPedestal({ release, details, rank, variant = 'large', onCli
   return (
     <div 
       className={`relative group flex flex-col items-center ${onClick ? 'cursor-pointer' : ''}`}
-      onClick={onClick}
+      {...(onClick && pressable(onClick))}
     >
       {/* Spotlight Effect */}
       <div className={`absolute -top-20 left-1/2 -translate-x-1/2 ${isSmall ? 'w-32 h-64' : 'w-48 h-96'} bg-primary/20 blur-[80px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-1000 pointer-events-none`} />

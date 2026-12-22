@@ -8,6 +8,7 @@ import { VaultPedestal } from '@/components/visualizations/VaultPedestal';
 import { RecordOverlay } from '@/components/ui/RecordOverlay';
 import { LightweightRelease } from '@/components/ui/RecentGrid';
 import { ImprintAnalytics } from '@/components/analytics/ImprintAnalytics';
+import { pressable } from '@/lib/pressable';
 import { trackVaultScanComplete, trackVaultRecordOpen } from '@/lib/analytics';
 
 export function VaultClient() {
@@ -207,7 +208,7 @@ export function VaultClient() {
                       const d = vaultMetadata[c.id];
                       const ratio = d ? (d.community.want / d.community.have).toFixed(1) : '?';
                       return (
-                        <div key={c.id} className="flex items-center gap-6 group cursor-pointer" onClick={() => openRelease(c, 'most_coveted')}>
+                        <div key={c.id} className="flex items-center gap-6 group cursor-pointer" {...pressable(() => openRelease(c, 'most_coveted'))}>
                           <div className="w-16 h-16 relative shrink-0 bg-surface-container overflow-hidden rounded-xs group-hover:scale-105 transition-transform">
                              {c.basic_information.cover_image && (
                                <Image 
@@ -243,7 +244,7 @@ export function VaultClient() {
             <div className="space-y-6">
                 {hiddenGems.length > 0 ? (
                   hiddenGems.map(c => (
-                    <div key={c.id} className="flex items-center gap-3 group cursor-pointer" onClick={() => openRelease(c, 'hidden_gems')}>
+                    <div key={c.id} className="flex items-center gap-3 group cursor-pointer" {...pressable(() => openRelease(c, 'hidden_gems'))}>
                       <div className="w-10 h-10 sm:w-16 sm:h-16 relative shrink-0 bg-surface-container overflow-hidden rounded-xs group-hover:scale-105 transition-transform">
                          {c.basic_information.cover_image && (
                            <Image

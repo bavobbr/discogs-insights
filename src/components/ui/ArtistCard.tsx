@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { ArtistData } from '@/lib/discogs';
+import { pressable } from '@/lib/pressable';
 
 interface ArtistCardProps {
   artist: ArtistData;
@@ -17,7 +18,7 @@ export function ArtistCard({ artist, rank, aspect = 'square', delay = 0, onClick
 
   return (
     <div 
-      onClick={() => onClick(artist)}
+      {...pressable(() => onClick(artist))}
       className="space-y-4 animate-in fade-in slide-in-from-bottom-8 duration-500 cursor-pointer active:scale-95 transition-all group"
       style={{ animationDelay: `${delay}ms` }}
     >

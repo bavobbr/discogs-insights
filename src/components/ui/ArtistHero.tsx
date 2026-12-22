@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { ArtistData } from '@/lib/discogs';
+import { pressable } from '@/lib/pressable';
 
 interface ArtistHeroProps {
   artist: ArtistData;
@@ -11,8 +12,8 @@ interface ArtistHeroProps {
 
 export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
   return (
-    <section 
-      onClick={() => onClick(artist)}
+    <div
+      {...pressable(() => onClick(artist))}
       className="mb-12 relative overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-700 cursor-pointer group"
     >
       <div className="flex flex-col gap-2 mb-6">
@@ -69,6 +70,6 @@ export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
       <p className="mt-10 font-body text-xl md:text-2xl italic text-on-surface/80 max-w-md border-l-4 border-primary pl-6 leading-relaxed md:leading-8">
         &ldquo;The rhythm of the needle is the only pulse that matters.&rdquo;
       </p>
-    </section>
+    </div>
   );
 }

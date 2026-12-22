@@ -7,6 +7,7 @@ import { TopAppBar, BottomNavBar } from '@/components/layout/Navigation';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
 import { SharePersonaButton } from '@/components/ui/SharePersonaButton';
 import Image from 'next/image';
+import { pressable } from '@/lib/pressable';
 import { trackPersonaGenerated, trackPersonaRefreshed } from '@/lib/analytics';
 
 interface MicroScene {
@@ -178,9 +179,9 @@ export default function PersonaClient() {
 
             {/* Signature Record */}
             {(persona!.signatureCover || persona!.signatureRecord) && (
-              <section
+              <div
                 className={`flex items-center gap-6 ${persona!.signatureRecordId ? 'cursor-pointer group/sig' : ''}`}
-                onClick={() => openRelease(persona!.signatureRecordId)}
+                {...(persona!.signatureRecordId && pressable(() => openRelease(persona!.signatureRecordId)))}
               >
                 <div className="relative shrink-0 w-20 h-20 rounded-xs overflow-hidden shadow-xl shadow-black/40 transition-transform duration-300 group-hover/sig:scale-105">
                   {persona!.signatureCover ? (
@@ -201,7 +202,7 @@ export default function PersonaClient() {
                   <p className="font-headline font-bold text-lg leading-tight tracking-tight group-hover/sig:text-primary transition-colors duration-200">{persona!.signatureRecord?.title}</p>
                   <p className="font-body text-sm text-on-surface-variant/70">{persona!.signatureRecord?.artist}</p>
                 </div>
-              </section>
+              </div>
             )}
 
             {/* Avatars */}

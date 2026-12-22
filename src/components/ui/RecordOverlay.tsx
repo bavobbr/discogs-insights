@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
+import { Dialog } from './Dialog';
 import { LightweightRelease } from './RecentGrid';
 import { PriceSuggestions } from '@/lib/discogs';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
@@ -11,11 +12,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
   const [suggestions, setSuggestions] = React.useState<PriceSuggestions | null>(null);
   const [loadingSuggestions, setLoadingSuggestions] = React.useState(false);
 
-  // Lock body scroll when overlay is open to prevent background scrolling
   React.useEffect(() => {
-    const originalStyle = window.getComputedStyle(document.body).overflow;
-    document.body.style.overflow = 'hidden';
-    
     // Fetch price suggestions in parallel
     if (release?.releaseId) {
       setLoadingSuggestions(true);
@@ -30,10 +27,6 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
           setLoadingSuggestions(false);
         });
     }
-
-    return () => {
-      document.body.style.overflow = originalStyle;
-    };
   }, [release?.releaseId]);
 
   if (!release) return null;
@@ -48,7 +41,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
   };
 
   return (
-    <div className="fixed inset-0 z-100 flex items-start sm:items-center justify-center p-4 sm:p-8 overflow-y-auto">
+    <Dialog label={`${release.artist}: ${release.title}`} onClose={onClose} className="flex items-start sm:items-center justify-center p-4 sm:p-8 overflow-y-auto">
       {/* Animated Backdrop */}
       <div 
         className="fixed inset-0 bg-black/80 backdrop-blur-xl transition-opacity animate-in fade-in duration-500"
@@ -59,6 +52,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
         {/* Close Button */}
         <button 
           onClick={onClose}
+          aria-label="Close overlay"
           className="absolute top-4 right-4 z-20 w-10 h-10 flex items-center justify-center rounded-full bg-black/20 hover:bg-black/40 text-on-surface transition-colors backdrop-blur-md"
         >
           <span className="material-symbols-outlined">close</span>
@@ -178,6 +172,6 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
           </div>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

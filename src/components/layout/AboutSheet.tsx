@@ -1,21 +1,14 @@
 "use client";
 
-import { useEffect } from 'react';
+import { Dialog } from '@/components/ui/Dialog';
 
 interface AboutSheetProps {
   onClose: () => void;
 }
 
 export function AboutSheet({ onClose }: AboutSheetProps) {
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-200 flex items-end sm:items-center justify-center">
+    <Dialog label="About Vinyl Pulse" onClose={onClose} className="flex items-end sm:items-center justify-center">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-xs"
@@ -44,6 +37,7 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
             </div>
             <button
               onClick={onClose}
+              aria-label="Close"
               className="w-7 h-7 flex items-center justify-center rounded-xs bg-white/5 hover:bg-white/10 transition-colors text-[#E5E2E1]/60 hover:text-[#E5E2E1] active:scale-90"
             >
               <span className="material-symbols-outlined text-base">close</span>
@@ -111,6 +105,6 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
           </div>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

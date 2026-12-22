@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GenreStyleData, DiscogsRelease } from '@/lib/discogs';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
+import { pressable } from '@/lib/pressable';
 
 interface ExtendedGenreData extends GenreStyleData {
   percentage: number;
@@ -16,6 +17,13 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
   const [selectedGenre, setSelectedGenre] = useState<ExtendedGenreData | null>(null);
   const [hoveredGenre, setHoveredGenre] = useState<ExtendedGenreData | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<{name: string, count: number, releases: DiscogsRelease[]} | null>(null);
+
+  // The genre to give the focus back to after returning from its styles
+  const returnTo = useRef<string | null>(null);
+  const closeGenre = () => {
+    returnTo.current = selectedGenre?.name ?? null;
+    setSelectedGenre(null);
+  };
 
   useEffect(() => {
     if (selectedGenre) {
@@ -60,10 +68,14 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
   if (selectedGenre) {
     // ... Style View (unchanged logic)
     return (
-      <div className="flex flex-col items-center py-8 transition-all duration-500 ease-in-out opacity-100">
+      <div
+        className="flex flex-col items-center py-8 transition-all duration-500 ease-in-out opacity-100"
+        onKeyDown={(e) => { if (e.key === 'Escape') closeGenre(); }}
+      >
         <div className="w-full max-w-md">
           <button 
-            onClick={() => setSelectedGenre(null)}
+            autoFocus
+            onClick={closeGenre}
             className="flex items-center gap-2 mb-6 text-[#E5E2E1]/50 hover:text-[#FF4F00] transition-colors group"
           >
             <span className="material-symbols-outlined text-sm group-hover:-translate-x-1 transition-transform">arrow_back</span>
@@ -84,7 +96,7 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
               return (
                 <div 
                   key={style.name}
-                  onClick={isClickable ? () => setSelectedStyle(style) : undefined}
+                  {...(isClickable && pressable(() => setSelectedStyle(style)))}
                   className={`relative overflow-hidden bg-surface-container-high p-5 rounded-xl transition-all duration-300 group ${isClickable ? 'cursor-pointer hover:bg-surface-bright active:scale-95' : ''}`}
                 >
                   <div className="absolute top-0 right-0 w-16 h-16 bg-linear-to-bl from-white/5 to-transparent -mr-8 -mt-8 rounded-full"></div>
@@ -283,9 +295,17 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
               <div 
                 key={seg.name} 
                 className={`flex items-start lg:items-center gap-3 cursor-pointer group transition-all duration-300 ${hoveredGenre?.name === seg.name ? 'translate-x-2' : ''}`}
+                ref={(element) => {
+                  if (!element || returnTo.current !== seg.name) return;
+                  returnTo.current = null;
+                  element.focus();
+                }}
+                {...pressable(() => handleGenreClick(seg))}
                 onMouseEnter={() => setHoveredGenre(seg)}
                 onMouseLeave={() => setHoveredGenre(null)}
-                onClick={() => handleGenreClick(seg)}
+                // Keyboard only: a tap also moves the focus, and on phones the first tap must just highlight
+                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setHoveredGenre(seg); }}
+                onBlur={() => setHoveredGenre(null)}
               >
                 <div className="w-1.5 h-1.5 rounded-full ring-4 ring-white/5 shrink-0 mt-1 lg:mt-0" style={{ backgroundColor: seg.color }}></div>
                 <span className={`font-label font-bold uppercase text-[9px] lg:text-[10px] transition-colors leading-tight ${hoveredGenre?.name === seg.name ? 'text-[#FF4F00]' : 'text-on-surface'}`}>

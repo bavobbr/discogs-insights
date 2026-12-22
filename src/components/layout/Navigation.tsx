@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { trackLogout } from '@/lib/analytics';
 import { AboutSheet } from './AboutSheet';
@@ -19,6 +19,28 @@ export function TopAppBar() {
   const isAnySyncing = isSyncing || isSyncingVault || isSyncingMasters;
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  // The account menu closes when the user clicks or tabs to anything else
+  useEffect(() => {
+    if (!isProfileOpen) return;
+    const closeIfOutside = (e: Event) => {
+      if (!profileRef.current?.contains(e.target as Node)) setIsProfileOpen(false);
+    };
+    document.addEventListener('pointerdown', closeIfOutside);
+    document.addEventListener('focusin', closeIfOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeIfOutside);
+      document.removeEventListener('focusin', closeIfOutside);
+    };
+  }, [isProfileOpen]);
+
+  const handleProfileKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape' || !isProfileOpen) return;
+    setIsProfileOpen(false);
+    profileRef.current?.querySelector('button')?.focus();
+  };
 
   const handleRefresh = () => {
     startSync({ force: true });
@@ -48,6 +70,12 @@ export function TopAppBar() {
   return (
     <>
     <header className="fixed top-0 w-full z-50 bg-[#131313]/80 backdrop-blur-xl">
+      <a
+        href="#content"
+        className="absolute left-4 top-3 z-10 px-6 inline-flex items-center rounded-xs bg-surface-bright text-on-surface font-label font-bold uppercase text-xs tracking-widest not-focus:-translate-y-24"
+      >
+        Skip to content
+      </a>
       <div className="max-w-(--breakpoint-2xl) mx-auto flex justify-between items-center px-6 py-3">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-3 group">
@@ -97,14 +125,17 @@ export function TopAppBar() {
           <button
             onClick={() => setIsAboutOpen(true)}
             title="About Vinyl Pulse"
+            aria-label="About Vinyl Pulse"
             className="w-8 h-8 flex items-center justify-center rounded-xs text-[#E5E2E1]/40 hover:text-[#E5E2E1]/80 hover:bg-white/5 transition-all active:scale-90"
           >
             <span className="material-symbols-outlined text-lg">info</span>
           </button>
 
-          <div className="relative">
+          <div ref={profileRef} onKeyDown={handleProfileKeyDown} className="relative">
             <button
               onClick={() => setIsProfileOpen(!isProfileOpen)}
+              aria-label="Account"
+              aria-expanded={isProfileOpen}
               className="w-8 h-8 rounded-xs bg-surface-container-high overflow-hidden transition-all relative group"
             >
               {user ? (
@@ -197,6 +228,8 @@ export function TopAppBar() {
         )}
       </div>
     </header>
+    {/* Where "Skip to content" leads: every page renders its content after this bar */}
+    <div id="content" tabIndex={-1} className="outline-none" />
     {isAboutOpen && <AboutSheet onClose={() => setIsAboutOpen(false)} />}
     </>
   );
