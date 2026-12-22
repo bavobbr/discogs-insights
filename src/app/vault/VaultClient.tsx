@@ -39,13 +39,13 @@ export function VaultClient() {
   // Trigger a full collection scan for the vault
   useEffect(() => {
     // Only start the Vault sync once the main collection sync is finished (!isSyncing)
-    if (isSyncing || isSyncingVault) return;
+    if (!isAuthReady || isSyncing || isSyncingVault) return;
     // Try each record once per visit: one that keeps failing must not restart the scan forever
     const missing = uniqueReleases.filter(r => !vaultMetadata[r.id] && !attemptedRef.current.has(r.id));
     if (missing.length === 0) return;
     missing.forEach(r => attemptedRef.current.add(r.id));
     syncVaultData(uniqueReleases.map(r => r.id));
-  }, [uniqueReleases, isSyncing, isSyncingVault, syncVaultData, vaultMetadata]);
+  }, [uniqueReleases, isAuthReady, isSyncing, isSyncingVault, syncVaultData, vaultMetadata]);
 
   useEffect(() => {
     if (!isSyncingVault && vaultTotalCount > 0 && !vaultScannedRef.current) {

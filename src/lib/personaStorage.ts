@@ -14,6 +14,7 @@
 
 import path from 'path';
 import fs from 'fs/promises';
+import { kv } from './kv';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -34,7 +35,6 @@ export interface PersonaData {
 
 // ─── Environment detection ─────────────────────────────────────────────────────
 
-const useKv   = !!process.env.KV_REST_API_URL;
 const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
 
 const KV_PREFIX        = 'persona:';
@@ -46,8 +46,7 @@ const LOCAL_IMAGE_PATH = '/images/persona/cache'; // URL path for local images
 // ─── JSON (persona data) ──────────────────────────────────────────────────────
 
 export async function readPersonaData(username: string): Promise<PersonaData | null> {
-  if (useKv) {
-    const { kv } = await import('@vercel/kv');
+  if (kv) {
     return kv.get<PersonaData>(`${KV_PREFIX}${username}`);
   }
 
@@ -75,8 +74,7 @@ export async function readPersonaData(username: string): Promise<PersonaData | n
 }
 
 export async function writePersonaData(username: string, data: PersonaData): Promise<void> {
-  if (useKv) {
-    const { kv } = await import('@vercel/kv');
+  if (kv) {
     // TTL of 7 days — persona regenerates via the 1-hour cooldown anyway
     await kv.set(`${KV_PREFIX}${username}`, data, { ex: 60 * 60 * 24 * 7 });
     return;

@@ -1,6 +1,7 @@
 /** Stand-in for api.discogs.com. Started by playwright.config.ts. */
 import { createServer } from 'node:http';
 import { COLLECTION_VALUE, PAGE_SIZE, PRICE_SUGGESTIONS, RECORDS } from './collection.mjs';
+import { handleKv } from './mock-kv.mjs';
 
 const PORT = Number(process.env.MOCK_DISCOGS_PORT);
 
@@ -27,21 +28,29 @@ const toRelease = (r) => ({
   },
 });
 
-/** @param {URL} url */
-function respond(url) {
-  // Each run uses its own /run-<timestamp> prefix so Next's on-disk fetch cache never serves an older run.
-  const path = url.pathname.replace(/^\/run-\d+/, '');
+/** Calls that reached "Discogs", per app server: each uses its own prefix. @type {Record<string, string[]>} */
+const calls = { plain: [], cached: [] };
+
+/** Masters whose first request fails, with that status. @type {Map<string, number>} */
+const failOnce = new Map([['/masters/9001', 500], ['/masters/9002', 429]]);
+
+/** @param {string} path @param {URL} url */
+function respond(path, url) {
   let m;
 
   if (/^\/users\/[^/]+\/collection\/folders\/0\/releases$/.test(path)) {
     const page = Number(url.searchParams.get('page') ?? 1);
     const pages = Math.ceil(RECORDS.length / PAGE_SIZE);
+    const records = url.searchParams.get('sort') === 'added'
+      ? [...RECORDS].sort((a, b) => Date.parse(b.added) - Date.parse(a.added))
+      : RECORDS;
     return {
       pagination: { page, pages, per_page: PAGE_SIZE, items: RECORDS.length, urls: page < pages ? { next: 'next' } : {} },
-      releases: RECORDS.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(toRelease),
+      releases: records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(toRelease),
     };
   }
   if (/^\/users\/[^/]+\/collection\/value$/.test(path)) return COLLECTION_VALUE;
+  if (/^\/masters\/900\d$/.test(path)) return { id: Number(path.slice(9)), year: path.endsWith('3') ? 0 : 1980 };
   if ((m = path.match(/^\/masters\/(\d+)$/))) {
     const record = RECORDS.find((r) => r.masterId === Number(m[1]));
     return record && { id: record.masterId, year: record.masterYear };
@@ -57,13 +66,30 @@ function respond(url) {
   return undefined;
 }
 
-createServer((req, res) => {
+createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
   if (url.pathname.endsWith('/oauth/request_token')) {
     res.end('oauth_token=mock-request-token&oauth_token_secret=mock-request-secret');
     return;
   }
-  const body = respond(url);
-  res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(body ?? { message: 'Not mocked' }));
+  const json = (/** @type {number} */ status, /** @type {unknown} */ body, headers = {}) =>
+    res.writeHead(status, { 'Content-Type': 'application/json', ...headers }).end(JSON.stringify(body));
+
+  if (url.pathname.startsWith('/kv')) {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    return json(200, handleKv(JSON.parse(body), req.headers['upstash-encoding'] === 'base64'));
+  }
+  const [, server, path] = url.pathname.match(/^\/(plain|cached)(\/.*)$/) ?? [];
+  if (!server) return json(404, { message: 'Not mocked' });
+  if (path === '/calls') return json(200, calls[server]);
+
+  calls[server].push(path);
+  const failure = failOnce.get(path);
+  if (failure) {
+    failOnce.delete(path);
+    return json(failure, { message: 'Mocked failure' }, { 'Retry-After': '1' });
+  }
+  const body = respond(path, url);
+  return json(body ? 200 : 404, body ?? { message: 'Not mocked' });
 }).listen(PORT, '127.0.0.1', () => console.log('mock discogs ready'));

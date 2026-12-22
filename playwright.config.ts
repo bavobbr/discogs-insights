@@ -1,7 +1,22 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const APP_PORT = 3100;
+const CACHED_APP_PORT = 3101;
 const MOCK_PORT = 4010;
+const MOCK_URL = `http://127.0.0.1:${MOCK_PORT}`;
+
+// These win over .env.local
+const appEnv = {
+  DISCOGS_API_URL: `${MOCK_URL}/plain`,
+  DISCOGS_PAT: 'mock-pat',
+  DISCOGS_USERNAME: 'mock-guest',
+  DISCOGS_CONSUMER_KEY: 'mock-key',
+  DISCOGS_CONSUMER_SECRET: 'mock-secret',
+  DEV_LIMIT: '',
+  GEMINI_KEY: '',
+  KV_REST_API_URL: '',
+  KV_REST_API_TOKEN: '',
+};
 
 /**
  * Runs the production build against a fake Discogs API (tests/e2e/mock-discogs.mjs).
@@ -34,16 +49,17 @@ export default defineConfig({
       command: `npm run build && npm run start -- -p ${APP_PORT}`,
       wait: { stdout: /Ready in/ },
       timeout: 180_000,
+      env: appEnv,
+    },
+    // The same build with the shared server cache switched on, as in production (see server-cache.spec.ts)
+    {
+      command: `npm run start -- -p ${CACHED_APP_PORT}`,
+      wait: { stdout: /Ready in/ },
       env: {
-        // These win over .env.local
-        DISCOGS_API_URL: `http://127.0.0.1:${MOCK_PORT}/run-${Date.now()}`,
-        DISCOGS_PAT: 'mock-pat',
-        DISCOGS_USERNAME: 'mock-guest',
-        DISCOGS_CONSUMER_KEY: 'mock-key',
-        DISCOGS_CONSUMER_SECRET: 'mock-secret',
-        DEV_LIMIT: '',
-        GEMINI_KEY: '',
-        KV_REST_API_URL: '',
+        ...appEnv,
+        DISCOGS_API_URL: `${MOCK_URL}/cached`,
+        KV_REST_API_URL: `${MOCK_URL}/kv`,
+        KV_REST_API_TOKEN: 'mock-token',
       },
     },
   ],

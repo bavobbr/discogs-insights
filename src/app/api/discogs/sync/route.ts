@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchCollection, DiscogsAuth } from '@/lib/discogs';
+import { DEFAULT_USERNAME, fetchCollection, DiscogsAuth } from '@/lib/discogs';
 import { RateLimitError } from '@/lib/rateLimiter';
 import { cookies } from 'next/headers';
-import { isGuestUser, readCollectionPage, writeCollectionPage } from '@/lib/discogsCache';
+import { readCollectionPage, writeCollectionPage } from '@/lib/discogsCache';
+import { CACHE_HIT, COLLECTION_PAGE_SIZE } from '@/lib/cachePolicy';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const page = parseInt(searchParams.get('page') || '1', 10);
-  const perPage = parseInt(searchParams.get('per_page') || '50', 10);
+  const perPage = parseInt(searchParams.get('per_page') || String(COLLECTION_PAGE_SIZE), 10);
+  // For page 2 and up: the fetchedAt of the page 1 they belong to
+  const generation = parseInt(searchParams.get('generation') || '0', 10);
   const force = searchParams.get('force') === 'true';
 
   const cookieStore = await cookies();
@@ -28,12 +31,12 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // For the guest/default user, serve from KV cache when available (skip on force refresh)
-  const guestRequest = isGuestUser(auth?.username);
-  if (guestRequest && !force) {
-    const cached = await readCollectionPage(process.env.DISCOGS_USERNAME || 'bavobbr', page, perPage);
+  // Guests all see the same collection, so they share a cached copy. Signed-in users get their own, live.
+  const isCacheable = !auth && perPage === COLLECTION_PAGE_SIZE;
+  if (isCacheable && !force) {
+    const cached = await readCollectionPage(DEFAULT_USERNAME, page, generation);
     if (cached) {
-      return NextResponse.json(cached);
+      return NextResponse.json(cached, CACHE_HIT);
     }
   }
 
@@ -48,10 +51,12 @@ export async function GET(request: NextRequest) {
     if (isFinite(devLimit)) {
       const alreadyFetched = (page - 1) * perPage;
       const remaining = devLimit - alreadyFetched;
+      data.pagination.items = Math.min(data.pagination.items, devLimit);
 
       if (remaining <= 0) {
         // Entire limit already satisfied by previous pages — return empty to stop the loop
         return NextResponse.json({
+          ...data,
           releases: [],
           pagination: { ...data.pagination, urls: {}, pages: page - 1 },
         });
@@ -60,16 +65,15 @@ export async function GET(request: NextRequest) {
       if (remaining < data.releases.length) {
         // This page goes over the limit — truncate and signal last page
         return NextResponse.json({
+          ...data,
           releases: data.releases.slice(0, remaining),
           pagination: { ...data.pagination, urls: {}, pages: page },
         });
       }
     }
 
-    // Populate KV cache for the guest user so subsequent sessions skip Discogs
-    if (guestRequest) {
-      const username = process.env.DISCOGS_USERNAME || 'bavobbr';
-      writeCollectionPage(username, page, perPage, data).catch(() => {});
+    if (isCacheable) {
+      await writeCollectionPage(DEFAULT_USERNAME, page, page === 1 ? data.fetchedAt : generation, data);
     }
 
     return NextResponse.json(data);

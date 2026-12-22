@@ -5,15 +5,20 @@
  * tab — so a single queue correctly serialises all Discogs API calls regardless
  * of which component or sync loop triggered them (collection, masters, vault).
  *
+ * Answers from the server cache cost no Discogs request, so the next one goes out right after them.
+ *
  * All rate-limited fetch calls in DiscogsSyncContext go through `enqueueDiscogsRequest`.
  * Gemini / auth calls bypass this entirely — they are not Discogs rate-limited.
  */
 
-const MIN_INTERVAL_MS = 1200; // matches server-side guard
+import { CACHE_HEADER } from './cachePolicy';
 
-interface QueueEntry<T = unknown> {
-  task: () => Promise<T>;
-  resolve: (value: T) => void;
+const MIN_INTERVAL_MS = 1200; // matches server-side guard
+const MAX_ATTEMPTS = 5;
+
+interface QueueEntry {
+  task: () => Promise<unknown>;
+  resolve: (value: unknown) => void;
   reject: (reason: unknown) => void;
 }
 
@@ -21,42 +26,42 @@ const queue: QueueEntry[] = [];
 let isProcessing = false;
 let lastRequestAt = 0;
 
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** The delay the server asks for when it answers 429, or null if it did not. */
+async function getRetryDelay(result: unknown): Promise<number | null> {
+  if (!(result instanceof Response) || result.status !== 429) return null;
+  const body = await result.clone().json().catch(() => null);
+  return body?.retryAfterMs || MIN_INTERVAL_MS;
+}
+
+async function run(task: () => Promise<unknown>): Promise<unknown> {
+  for (let attempt = 1; ; attempt++) {
+    await sleep(Math.max(0, lastRequestAt + MIN_INTERVAL_MS - Date.now()));
+
+    const previousRequestAt = lastRequestAt;
+    lastRequestAt = Date.now();
+    const result = await task();
+
+    if (result instanceof Response && result.headers.get(CACHE_HEADER) === 'HIT') {
+      lastRequestAt = previousRequestAt;
+    }
+
+    // Two tabs open, borderline timing, or Discogs itself asking us to slow down
+    const retryDelay = await getRetryDelay(result);
+    if (retryDelay === null || attempt === MAX_ATTEMPTS) return result;
+    await sleep(retryDelay);
+  }
+}
+
 async function drain(): Promise<void> {
   if (isProcessing) return;
   isProcessing = true;
 
   while (queue.length > 0) {
     const entry = queue.shift()!;
-
-    const elapsed = Date.now() - lastRequestAt;
-    const waitMs = MIN_INTERVAL_MS - elapsed;
-    if (waitMs > 0) {
-      await new Promise(r => setTimeout(r, waitMs));
-    }
-
-    lastRequestAt = Date.now();
-
     try {
-      const result = await (entry as QueueEntry<unknown>).task();
-
-      // If the server's safety guard fires a 429 (e.g. two tabs open, or borderline timing),
-      // wait the suggested delay, update lastRequestAt so the next queued item respects it,
-      // then retry once. The retry lives here in drain so lastRequestAt stays consistent.
-      if (result instanceof Response && (result as Response).status === 429) {
-        let retryAfterMs = MIN_INTERVAL_MS;
-        try {
-          const body = await (result as Response).clone().json();
-          if (body.retryAfterMs) retryAfterMs = body.retryAfterMs;
-        } catch { /* ignore parse errors */ }
-
-        await new Promise(r => setTimeout(r, retryAfterMs));
-        lastRequestAt = Date.now(); // critical: keep next item from firing immediately after retry
-
-        const retryResult = await (entry as QueueEntry<unknown>).task();
-        (entry as QueueEntry<unknown>).resolve(retryResult);
-      } else {
-        (entry as QueueEntry<unknown>).resolve(result);
-      }
+      entry.resolve(await run(entry.task));
     } catch (err) {
       entry.reject(err);
     }
@@ -71,7 +76,7 @@ async function drain(): Promise<void> {
  */
 export function enqueueDiscogsRequest<T>(task: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    (queue as QueueEntry<T>[]).push({ task, resolve, reject });
+    queue.push({ task, resolve: resolve as (value: unknown) => void, reject });
     drain();
   });
 }

@@ -21,8 +21,7 @@ export function TopAppBar() {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
   const handleRefresh = () => {
-    // Start sync with force=true to bypass cache
-    startSync([], 0, true);
+    startSync({ force: true });
   };
 
   const getDesktopNavClass = (path: string, colorCode: string) => {

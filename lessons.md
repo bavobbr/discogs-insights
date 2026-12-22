@@ -174,6 +174,10 @@ The architectural fix has two parts:
 
 **Case Study: The Imprint.** For label and geographical analytics, we fetch detailed release data. A single label object in the Discogs API can be massive. By scrubbing this down to just the `name`, `catno`, and `country` before storage, we can visualize the distribution of hundreds of labels across a global map without ever approaching the 5MB limit.
 
+**Give everything an age.** Data without a fetch time can only be kept forever or thrown away completely. Every entry stores when it came from Discogs, and one file (`cachePolicy.ts`) decides how old each kind may get, in the browser and on the server. Failed requests are never stored: a failure saved as "no year" stays wrong for a month.
+
+**Do not pace what is free.** Spacing out all requests kept the app within the rate limit, but also made visitors wait 20 minutes for data the server already had. Cached data is now fetched in bulk, and only real Discogs calls are spaced out.
+
 **Partition into separate keys.** Each data type (collection, vault metadata, master years, price details) lives in its own storage key. This allows partial recovery — if vault metadata overflows, the core collection remains intact.
 
 ---
@@ -182,7 +186,7 @@ The architectural fix has two parts:
 
 The app runs in two modes simultaneously: a guest/demo mode (Personal Access Token, default collection) and a logged-in mode (OAuth, personal collection). The hard problem: when a user authenticates after browsing as a guest, the client-side cache contains the wrong user's data.
 
-The solution is a **session fingerprint check on every mount**. The client calls a `/api/auth/me` endpoint to get the server's authoritative identity, compares it against a stored username fingerprint in `localStorage`, and wipes all cached data if there is any mismatch.
+The solution is a **session fingerprint check on every mount**. The client calls a `/api/auth/me` endpoint to get the server's authoritative identity, compares it against a stored username fingerprint in `localStorage`, and wipes the cached collection if there is any mismatch. Release details and original years are the same for everyone, so those stay.
 
 ```mermaid
 sequenceDiagram
@@ -195,7 +199,7 @@ sequenceDiagram
     alt Fingerprint matches
         Browser->>Browser: Load cached data
     else Mismatch (login/logout/switch)
-        Browser->>Browser: Wipe all cached data
+        Browser->>Browser: Wipe the cached collection
         Browser->>Server: Begin fresh sync for new identity
     end
 ```

@@ -2,7 +2,7 @@
  * Server-side Discogs rate-limit guard.
  *
  * In production (Vercel serverless), module-level state does NOT persist across
- * invocations — each function instance is isolated. We use Vercel KV (Redis) to
+ * invocations — each function instance is isolated. We use the KV store (Redis, see kv.ts) to
  * share the last-request timestamp across instances.
  *
  * In local development (`next dev` is a persistent Node process), we fall back to
@@ -13,7 +13,7 @@
  * route returns 429 — the client handles the retry.
  */
 
-import { kv } from '@vercel/kv';
+import { kv } from './kv';
 
 const MIN_INTERVAL_MS = 1200;
 // 300ms grace: accounts for setTimeout imprecision (~50-100ms) and Next.js dev-mode
@@ -21,8 +21,6 @@ const MIN_INTERVAL_MS = 1200;
 // which is safely under Discogs's actual 1000ms (60 req/min) limit.
 const GRACE_MS = 300;
 const KV_TTL_SECONDS = 10; // auto-expire stale keys
-
-const isKvAvailable = !!process.env.KV_REST_API_URL;
 
 // Use globalThis so the Map survives Next.js hot-module re-initialization in dev.
 // Each route compiles separately and would otherwise get a fresh module instance.
@@ -42,14 +40,14 @@ export class RateLimitError extends Error {
 }
 
 async function getLastRequestAt(userKey: string): Promise<number | null> {
-  if (isKvAvailable) {
+  if (kv) {
     return kv.get<number>(`discogs:lastRequest:${userKey}`);
   }
   return localLastRequestAt.get(userKey) ?? null;
 }
 
 async function setLastRequestAt(userKey: string, timestamp: number): Promise<void> {
-  if (isKvAvailable) {
+  if (kv) {
     await kv.set(`discogs:lastRequest:${userKey}`, timestamp, { ex: KV_TTL_SECONDS });
   } else {
     localLastRequestAt.set(userKey, timestamp);

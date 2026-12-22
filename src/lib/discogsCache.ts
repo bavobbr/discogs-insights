@@ -1,76 +1,95 @@
 /**
- * Server-side KV cache for Discogs API responses.
+ * Server-side cache for Discogs API responses, shared by all visitors.
+ * See cachePolicy.ts for how long things are kept.
  *
- * Collection pages  → guest/default user only, TTL 1h
- * Release details   → all users (global Discogs data), TTL 24h
- * Master years      → all users (immutable), TTL 30d
- *
- * Falls back silently when KV_REST_API_URL is not set (local dev).
+ * Only successful answers belong here. A cache problem never breaks a request:
+ * reads count as a miss and writes are skipped. Without KV (local dev) nothing is cached.
  */
 
-import type { CollectionResponse, ReleaseDetails } from './discogs';
+import type { CollectionResponse, CollectionValue, ReleaseDetails } from './discogs';
+import { MAX_AGE, isFresh } from './cachePolicy';
+import { kv } from './kv';
 
-const useKv = !!process.env.KV_REST_API_URL;
-const DEFAULT_USERNAME = process.env.DISCOGS_USERNAME || 'bavobbr';
-
-/** Returns true if this username is the shared demo/guest user. */
-export function isGuestUser(username?: string): boolean {
-  return !username || username === DEFAULT_USERNAME || username === 'guest';
+async function readMany<T>(keys: string[]): Promise<(T | null)[]> {
+  if (!kv || keys.length === 0) return keys.map(() => null);
+  try {
+    return await kv.mget<(T | null)[]>(...keys);
+  } catch (error) {
+    console.error('[Cache] Read failed:', error);
+    return keys.map(() => null);
+  }
 }
 
-// ─── Collection (guest only) ──────────────────────────────────────────────────
-
-export async function readCollectionPage(
-  username: string,
-  page: number,
-  perPage: number
-): Promise<CollectionResponse | null> {
-  if (!useKv) return null;
-  const { kv } = await import('@vercel/kv');
-  return kv.get<CollectionResponse>(`collection:${username}:p${page}:${perPage}`);
+async function read<T>(key: string): Promise<T | null> {
+  return (await readMany<T>([key]))[0];
 }
 
-export async function writeCollectionPage(
-  username: string,
-  page: number,
-  perPage: number,
-  data: CollectionResponse
-): Promise<void> {
-  if (!useKv) return;
-  const { kv } = await import('@vercel/kv');
-  await kv.set(`collection:${username}:p${page}:${perPage}`, data, { ex: 86400 * 2 }); // 48h
+async function write(key: string, value: unknown, maxAgeMs: number): Promise<void> {
+  const seconds = Math.floor(maxAgeMs / 1000);
+  if (!kv || seconds <= 0) return;
+  try {
+    await kv.set(key, value, { ex: seconds });
+  } catch (error) {
+    console.error('[Cache] Write failed:', error);
+  }
 }
 
-// ─── Release details (all users — community stats, lowest price) ──────────────
+// ─── Guest collection ─────────────────────────────────────────────────────────
+//
+// Page 1 starts a generation, named after the time it was fetched. The other pages are stored
+// under that generation and expire with it, so pages of different ages are never combined.
 
-export async function readReleaseDetails(id: number): Promise<ReleaseDetails | null> {
-  if (!useKv) return null;
-  const { kv } = await import('@vercel/kv');
-  return kv.get<ReleaseDetails>(`release:${id}`);
+const collectionKey = (username: string, page: number, generation: number) =>
+  page === 1 ? `collection:v2:${username}:p1` : `collection:v2:${username}:${generation}:p${page}`;
+
+export async function readCollectionPage(username: string, page: number, generation: number): Promise<CollectionResponse | null> {
+  if (page > 1 && !isFresh(generation, MAX_AGE.collection)) return null;
+  return read<CollectionResponse>(collectionKey(username, page, generation));
 }
 
-export async function writeReleaseDetails(id: number, data: ReleaseDetails): Promise<void> {
-  if (!useKv) return;
-  const { kv } = await import('@vercel/kv');
-  await kv.set(`release:${id}`, data, { ex: 86400 }); // 24h
+export async function writeCollectionPage(username: string, page: number, generation: number, data: CollectionResponse): Promise<void> {
+  if (!isFresh(generation, MAX_AGE.collection)) return;
+  await write(collectionKey(username, page, generation), data, generation + MAX_AGE.collection - Date.now());
 }
 
-// ─── Master years (all users — original release year, immutable) ──────────────
-
-const NO_YEAR_SENTINEL = 0; // stored when Discogs returned no year, to avoid re-fetching
-
-/**
- * Returns the cached year, NO_YEAR_SENTINEL (0) for a confirmed "no year",
- * or null on cache miss.
- */
-export async function readMasterYear(id: number): Promise<number | null> {
-  if (!useKv) return null;
-  const { kv } = await import('@vercel/kv');
-  return kv.get<number>(`master:${id}`); // null = miss; 0 = no year; >0 = year
+export async function readCollectionValue(username: string): Promise<CollectionValue | null> {
+  return read<CollectionValue>(`collection-value:${username}`);
 }
 
-export async function writeMasterYear(id: number, year: number | null): Promise<void> {
-  if (!useKv) return;
-  const { kv } = await import('@vercel/kv');
-  await kv.set(`master:${id}`, year ?? NO_YEAR_SENTINEL, { ex: 86400 * 30 }); // 30d
+export async function writeCollectionValue(username: string, value: CollectionValue): Promise<void> {
+  await write(`collection-value:${username}`, value, MAX_AGE.collectionValue);
+}
+
+// ─── Release details: community stats and lowest price ────────────────────────
+
+export async function readReleaseDetails(ids: number[]): Promise<Record<number, ReleaseDetails>> {
+  const found = await readMany<ReleaseDetails>(ids.map(id => `release:${id}`));
+  return Object.fromEntries(
+    found.flatMap((details, i) => (details && isFresh(details.fetchedAt, MAX_AGE.releaseDetails) ? [[ids[i], details]] : []))
+  );
+}
+
+export async function writeReleaseDetails(details: ReleaseDetails): Promise<void> {
+  await write(`release:${details.id}`, details, MAX_AGE.releaseDetails);
+}
+
+// ─── Master years: original release year ──────────────────────────────────────
+
+// Discogs confirmed there is no year. Not 0: older versions also stored 0 when a request failed.
+const NO_YEAR = -1;
+
+export interface MasterYear {
+  id: number;
+  year: number | null;
+}
+
+export async function readMasterYears(ids: number[]): Promise<Record<number, MasterYear>> {
+  const found = await readMany<number>(ids.map(id => `master:${id}`));
+  return Object.fromEntries(
+    found.flatMap((year, i) => (year ? [[ids[i], { id: ids[i], year: year === NO_YEAR ? null : year }]] : []))
+  );
+}
+
+export async function writeMasterYear({ id, year }: MasterYear): Promise<void> {
+  await write(`master:${id}`, year ?? NO_YEAR, MAX_AGE.masterYear);
 }

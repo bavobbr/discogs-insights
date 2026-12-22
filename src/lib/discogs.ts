@@ -1,5 +1,5 @@
 import { API_URL, getOAuthHeader } from './oauth';
-import { enqueueDiscogsRequest } from './rateLimiter';
+import { enqueueDiscogsRequest, RateLimitError } from './rateLimiter';
 
 export interface DiscogsAuth {
   token: string;
@@ -69,6 +69,7 @@ export interface ReleaseDetails {
   };
   lowest_price: number | null;
   country: string;
+  fetchedAt: number; // when this came from Discogs
 }
 
 export interface CollectionResponse {
@@ -83,9 +84,19 @@ export interface CollectionResponse {
     };
   };
   releases: DiscogsRelease[];
+  fetchedAt: number; // when this came from Discogs; for page 1 also the name of its cache generation
 }
 
-const DEFAULT_USERNAME = process.env.DISCOGS_USERNAME || 'bavobbr';
+export const DEFAULT_USERNAME = process.env.DISCOGS_USERNAME || 'bavobbr';
+
+const DEFAULT_RETRY_MS = 10_000;
+
+/** Discogs itself says we are too fast: have the browser wait and try again, instead of calling it a failure. */
+function throwIfRateLimited(res: Response) {
+  if (res.status !== 429) return;
+  const seconds = Number(res.headers.get('Retry-After'));
+  throw new RateLimitError(seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_MS);
+}
 
 function getAuthHeaders(auth?: DiscogsAuth) {
   const method = auth?.method || 'pat';
@@ -125,50 +136,20 @@ export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perP
   }
 
   return enqueueDiscogsRequest(userKey, async () => {
-    const res = await fetch(`${API_URL}/users/${username}/collection/folders/0/releases?page=${page}&per_page=${perPage}`, {
+    const fetchedAt = Date.now();
+    // Newest first, so page 1 is enough to see that records were added
+    const res = await fetch(`${API_URL}/users/${username}/collection/folders/0/releases?page=${page}&per_page=${perPage}&sort=added&sort_order=desc`, {
       headers,
-      // Next's cache answers with the old response while it refreshes, however old that is.
-      // Guests are served from KV before this is called (see discogsCache.ts).
+      // Next's own cache serves outdated answers while it refreshes. All caching is in discogsCache.ts.
       cache: 'no-store',
     });
+    throwIfRateLimited(res);
     if (!res.ok) {
       console.error(`Failed to fetch collection from Discogs: ${res.statusText}`);
       return null;
     }
-    return res.json();
+    return { ...await res.json(), fetchedAt };
   });
-}
-
-/**
- * Aggregates all user releases, handling pagination. Can be limited by DEV_LIMIT.
- */
-export async function fetchAllUserReleases(auth?: DiscogsAuth): Promise<DiscogsRelease[]> {
-  const devLimit = process.env.DEV_LIMIT ? parseInt(process.env.DEV_LIMIT, 10) : Infinity;
-  let allReleases: DiscogsRelease[] = [];
-  let page = 1;
-  const perPage = 100;
-
-  while (true) {
-    const data = await fetchCollection(auth, page, perPage);
-    if (!data) break;
-
-    allReleases = allReleases.concat(data.releases);
-
-    if (allReleases.length >= devLimit) {
-      allReleases = allReleases.slice(0, devLimit);
-      break;
-    }
-
-    if (!data.pagination.urls.next || page >= data.pagination.pages) {
-      break;
-    }
-
-    // Rate Limit Safety (Basic) - 60 per minute = 1 per second average. Let's do a 1.2s delay if we need multiple pages
-    await new Promise(resolve => setTimeout(resolve, 1200));
-    page++;
-  }
-
-  return allReleases;
 }
 
 /**
@@ -180,10 +161,12 @@ export async function fetchReleaseDetails(id: number, auth?: DiscogsAuth): Promi
   if (!headers.Authorization) return null;
 
   return enqueueDiscogsRequest(userKey, async () => {
+    const fetchedAt = Date.now();
     const res = await fetch(`${API_URL}/releases/${id}`, {
       headers,
-      next: { revalidate: 86400 } // Cache for 24h
+      cache: 'no-store',
     });
+    throwIfRateLimited(res);
 
     if (!res.ok) {
       console.warn(`Failed to fetch release ${id}: ${res.statusText}`);
@@ -195,6 +178,7 @@ export async function fetchReleaseDetails(id: number, auth?: DiscogsAuth): Promi
       id: data.id,
       lowest_price: data.lowest_price,
       country: data.country || "Unknown",
+      fetchedAt,
       community: {
         have: data.community?.have || 0,
         want: data.community?.want || 0,
@@ -210,28 +194,25 @@ export async function fetchReleaseDetails(id: number, auth?: DiscogsAuth): Promi
 
 /**
  * Fetches the original release year for a master release.
- * Results should be cached aggressively — original years never change.
+ * Null means Discogs has no year for it. Throws when the request failed, so that is never cached as "no year".
  */
 export async function fetchMasterYear(masterId: number, auth?: DiscogsAuth): Promise<number | null> {
   const headers = getAuthHeaders(auth);
   const userKey = getUserKey(auth);
-  if (!headers.Authorization) return null;
+  if (!headers.Authorization) throw new Error('Missing authentication credentials.');
 
   return enqueueDiscogsRequest(userKey, async () => {
     const res = await fetch(`${API_URL}/masters/${masterId}`, {
       headers,
-      next: { revalidate: 86400 * 30 }, // Cache for 30 days — originals never change
+      cache: 'no-store',
     });
+    throwIfRateLimited(res);
 
-    if (!res.ok) {
-      if (res.status !== 404) {
-        console.warn(`[Discogs] Failed to fetch master ${masterId}: ${res.status} ${res.statusText}`);
-      }
-      return null;
-    }
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Failed to fetch master ${masterId}: ${res.status} ${res.statusText}`);
 
     const data = await res.json();
-    return data.year ?? null;
+    return data.year || null; // Discogs uses 0 for unknown
   });
 }
 
@@ -249,6 +230,7 @@ export async function fetchPriceSuggestions(id: number, auth?: DiscogsAuth): Pro
         headers,
         cache: 'no-store'
       });
+      throwIfRateLimited(res);
 
       if (!res.ok) {
         if (res.status === 404) return null;
@@ -260,6 +242,7 @@ export async function fetchPriceSuggestions(id: number, auth?: DiscogsAuth): Pro
       console.log(`[Discogs API] Price suggestions for ${id}:`, Object.keys(data));
       return data;
     } catch (error) {
+      if (error instanceof RateLimitError) throw error;
       console.error('Price suggestions fetch error:', error);
       return null;
     }
@@ -478,6 +461,7 @@ export async function fetchCollectionValue(auth?: DiscogsAuth): Promise<Collecti
       headers,
       cache: 'no-store',
     });
+    throwIfRateLimited(res);
 
     if (!res.ok) {
       console.error(`Failed to fetch collection value: ${res.statusText}`);

@@ -1,7 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
-import { DiscogsRelease, ReleaseDetails, CollectionValue } from '@/lib/discogs';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
+import type { CollectionResponse, CollectionValue, DiscogsRelease, ReleaseDetails } from '@/lib/discogs';
+import type { MasterYear } from '@/lib/discogsCache';
+import {
+  EMPTY_COLLECTION, StoredCollection, StoredYear, clearCollection, loadCollection, loadMasterYears,
+  loadReleaseDetails, loadUser, saveCollection, saveMasterYears, saveReleaseDetails, saveUser,
+} from '@/lib/browserCache';
+import { BULK_LIMIT, COLLECTION_PAGE_SIZE, MAX_AGE, isFresh } from '@/lib/cachePolicy';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
 
 interface DiscogsSyncContextType {
@@ -21,411 +27,280 @@ interface DiscogsSyncContextType {
   user: { username: string } | null;
   isAuthReady: boolean;
   collectionValue: CollectionValue | null;
-  startSync: (initialReleases?: DiscogsRelease[], totalCount?: number, force?: boolean) => void;
+  /** Brings the collection up to date, once per visit. With force: download all of it again now. */
+  startSync: (options?: { force?: boolean }) => void;
   syncVaultData: (candidateIds: number[]) => Promise<void>;
   logout: () => void;
 }
 
 const DiscogsSyncContext = createContext<DiscogsSyncContextType | undefined>(undefined);
 
+const SAVE_EVERY = 5; // records
+
+async function fetchCollectionPage(page: number, { generation = 0, force = false } = {}): Promise<CollectionResponse> {
+  const url = `/api/discogs/sync?page=${page}&per_page=${COLLECTION_PAGE_SIZE}&generation=${generation}${force ? '&force=true' : ''}`;
+  const res = await enqueueDiscogsRequest(() => fetch(url));
+  if (!res.ok) throw new Error(`Collection page ${page} failed: ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Downloads the rest of the collection, given page 1.
+ * isConsistent is false when the collection changed halfway: records may then be missing.
+ */
+async function downloadCollection(first: CollectionResponse, onProgress: (releases: DiscogsRelease[]) => void) {
+  // instance_id identifies a copy; someone can own several copies of the same release (id)
+  const releases = new Map(first.releases.map(r => [r.instance_id, r]));
+  let isConsistent = true;
+  let current = first;
+  onProgress([...releases.values()]);
+
+  for (let page = 2; current.pagination.urls.next && page <= current.pagination.pages; page++) {
+    current = await fetchCollectionPage(page, { generation: first.fetchedAt });
+    if (current.pagination.items !== first.pagination.items) isConsistent = false;
+    if (current.releases.length === 0) break;
+    current.releases.forEach(r => releases.set(r.instance_id, r));
+    onProgress([...releases.values()]);
+  }
+  return { releases: [...releases.values()], isConsistent };
+}
+
+/**
+ * Updates a known collection using only page 1 (the newest records) and the total count.
+ * Returns null if that cannot explain the difference, for example because records were removed.
+ */
+function mergeNewest(known: DiscogsRelease[], first: CollectionResponse): DiscogsRelease[] | null {
+  const knownIds = new Set(known.map(r => r.instance_id));
+  const added = first.releases.filter(r => !knownIds.has(r.instance_id));
+  const expected = [...added, ...known];
+
+  const isExplained =
+    expected.length === first.pagination.items &&
+    added.length < first.releases.length &&
+    first.releases.every((r, i) => r.instance_id === expected[i].instance_id);
+  return isExplained ? [...first.releases, ...expected.slice(first.releases.length)] : null;
+}
+
+/** Everything the server already has, in bulk. Missing or failed lookups are simply not in the result. */
+async function fetchCached<T>(type: 'master' | 'release', ids: number[]): Promise<Record<number, T>> {
+  const chunks = Array.from({ length: Math.ceil(ids.length / BULK_LIMIT) }, (_, i) => ids.slice(i * BULK_LIMIT, (i + 1) * BULK_LIMIT));
+  const results = await Promise.all(chunks.map(chunk =>
+    fetch(`/api/discogs/cached?type=${type}&ids=${chunk}`).then(res => (res.ok ? res.json() : {})).catch(() => ({}))
+  ));
+  return Object.assign({}, ...results);
+}
+
+/**
+ * Gets details for many masters or releases: first from the server cache, then the rest one by one
+ * from Discogs. Reports results in batches; ids that failed are counted but not in the results.
+ */
+async function fetchDetails<T>(type: 'master' | 'release', ids: number[], onBatch: (found: Record<number, T>, count: number) => void) {
+  const cached = await fetchCached<T>(type, ids);
+  onBatch(cached, Object.keys(cached).length);
+
+  let batch: Record<number, T> = {};
+  let count = 0;
+  const flush = () => {
+    if (count > 0) onBatch(batch, count);
+    batch = {};
+    count = 0;
+  };
+  try {
+    for (const id of ids.filter(id => !(id in cached))) {
+      const res = await enqueueDiscogsRequest(() => fetch(`/api/discogs/${type}/${id}`));
+      if (res.ok) batch[id] = await res.json();
+      if (++count === SAVE_EVERY) flush();
+    }
+  } finally {
+    flush();
+  }
+}
+
 export function DiscogsSyncProvider({ children }: { children: React.ReactNode }) {
   const [releases, setReleases] = useState<DiscogsRelease[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [downloadedCount, setDownloadedCount] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
   const [vaultMetadata, setVaultMetadata] = useState<Record<number, ReleaseDetails>>({});
-  // Mirror for skip-check in syncVaultData without closure staleness
-  const setVaultMetadataAndRef = React.useCallback((updater: (prev: Record<number, ReleaseDetails>) => Record<number, ReleaseDetails>) => {
-    setVaultMetadata(prev => {
-      const next = updater(prev);
-      vaultMetadataRef.current = next;
-      return next;
-    });
-  }, []);
   const [isSyncingVault, setIsSyncingVault] = useState(false);
   const [vaultScannedCount, setVaultScannedCount] = useState(0);
   const [vaultTotalCount, setVaultTotalCount] = useState(0);
-  const [masterYears, setMasterYears] = useState<Record<number, number>>({});
+  const [storedYears, setStoredYears] = useState<Record<number, StoredYear>>({});
   const [isSyncingMasters, setIsSyncingMasters] = useState(false);
   const [masterSyncedCount, setMasterSyncedCount] = useState(0);
   const [masterTotalCount, setMasterTotalCount] = useState(0);
   const [user, setUser] = useState<{ username: string } | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [collectionValue, setCollectionValue] = useState<CollectionValue | null>(null);
-  
-  const syncInProgress = useRef(false);
-  const syncCompleted = useRef(false);
+
+  // Current data for the sync loops, which outlive the render they were started in
+  const collectionRef = useRef<StoredCollection>(EMPTY_COLLECTION);
+  const vaultMetadataRef = useRef<Record<number, ReleaseDetails>>({});
+  const storedYearsRef = useRef<Record<number, StoredYear>>({});
+
+  const isInitialized = useRef(false);
+  const hasSynced = useRef(false);
+  const latestSync = useRef(0);
   const vaultSyncInProgress = useRef(false);
   const masterSyncInProgress = useRef(false);
-  const isInitialized = useRef(false);
-  const vaultMetadataRef = useRef<Record<number, ReleaseDetails>>({});
-  const masterYearsRef = useRef<Record<number, number>>({});
 
-  // Constants for localStorage keys
-  const STORAGE_KEY_RELEASES = 'vinyl_pulse_releases';
-  const STORAGE_KEY_VAULT = 'vinyl_pulse_vault_metadata';
-  const STORAGE_KEY_MASTER_YEARS = 'vinyl_pulse_master_years';
-  const STORAGE_KEY_USER = 'vinyl_pulse_user';
-
-  // State Recovery on Mount
-  React.useEffect(() => {
-    if (!isInitialized.current) {
-      const savedReleases = localStorage.getItem(STORAGE_KEY_RELEASES);
-      const savedVault = localStorage.getItem(STORAGE_KEY_VAULT);
-      
-      if (savedReleases) {
-        try {
-          const parsed = JSON.parse(savedReleases);
-          setReleases(parsed);
-          console.log(`[Sync] Restored ${parsed.length} releases from storage.`);
-        } catch (e) {
-          console.error("Failed to restore releases:", e);
-        }
-      }
-      
-      if (savedVault) {
-        try {
-          const parsed = JSON.parse(savedVault);
-          vaultMetadataRef.current = parsed;
-          setVaultMetadata(parsed);
-          setVaultScannedCount(Object.keys(parsed).length);
-          console.log(`[Sync] Restored metadata for ${Object.keys(parsed).length} vault items.`);
-        } catch (e) {
-          console.error("Failed to restore vault metadata:", e);
-        }
-      }
-
-      const savedMasterYears = localStorage.getItem(STORAGE_KEY_MASTER_YEARS);
-      if (savedMasterYears) {
-        try {
-          const parsed = JSON.parse(savedMasterYears);
-          masterYearsRef.current = parsed;
-          setMasterYears(parsed);
-          setMasterSyncedCount(Object.keys(parsed).length);
-          console.log(`[Sync] Restored ${Object.keys(parsed).length} master years from storage.`);
-        } catch (e) {
-          console.error("Failed to restore master years:", e);
-        }
-      }
-      
-      // Check Authentication
-      fetch('/api/auth/me')
-        .then(res => res.json())
-        .then(data => {
-          const currentStoredUser = localStorage.getItem(STORAGE_KEY_USER);
-
-          if (data.authenticated) {
-            const newUser = { username: data.username };
-
-            // SESSION TRANSITION: If we switch from Guest to User OR between different Users
-            if (currentStoredUser !== data.username) {
-              console.log(`[Sync] Session changed (${currentStoredUser || 'Guest'} -> ${data.username}). Resetting local data.`);
-
-              // Clear state
-              setReleases([]);
-              setVaultMetadata({});
-              setMasterYears({});
-              setVaultScannedCount(0);
-              setMasterSyncedCount(0);
-
-              // Clear storage
-              localStorage.removeItem(STORAGE_KEY_RELEASES);
-              localStorage.removeItem(STORAGE_KEY_VAULT);
-              localStorage.removeItem(STORAGE_KEY_MASTER_YEARS);
-            }
-
-            setUser(newUser);
-            localStorage.setItem(STORAGE_KEY_USER, data.username);
-          } else {
-            // SESSION TRANSITION: If we were logged in but now we're not (Logout)
-            if (currentStoredUser) {
-              console.log(`[Sync] Session ended. Resetting to Guest mode.`);
-              setReleases([]);
-              setVaultMetadata({});
-              setMasterYears({});
-              localStorage.removeItem(STORAGE_KEY_RELEASES);
-              localStorage.removeItem(STORAGE_KEY_VAULT);
-              localStorage.removeItem(STORAGE_KEY_MASTER_YEARS);
-              localStorage.removeItem(STORAGE_KEY_USER);
-            }
-            setUser(null);
-          }
-
-          // Fetch collection value in background — works with both OAuth and PAT fallback
-          enqueueDiscogsRequest(() => fetch('/api/discogs/collection-value'))
-            .then(res => res.ok ? res.json() : null)
-            .then(val => { if (val) setCollectionValue(val); })
-            .catch(() => {});
-
-          setIsAuthReady(true);
-        });
-
-      isInitialized.current = true;
-    }
+  const updateCollection = useCallback((collection: StoredCollection) => {
+    collectionRef.current = collection;
+    setReleases(collection.releases);
+    saveCollection(collection);
   }, []);
 
-  // Automated Persistence
-  React.useEffect(() => {
-    if (isInitialized.current && releases.length > 0) {
-      try {
-        localStorage.setItem(STORAGE_KEY_RELEASES, JSON.stringify(releases));
-      } catch (e) {
-        console.error("Failed to save releases to localStorage:", e);
-      }
-    }
-  }, [releases]);
+  // Works with both OAuth and the guest token. Runs in the background.
+  const loadCollectionValue = useCallback(() => {
+    enqueueDiscogsRequest(() => fetch('/api/discogs/collection-value'))
+      .then(res => (res.ok ? res.json() : null))
+      .then(value => { if (value) setCollectionValue(value); })
+      .catch(() => {});
+  }, []);
 
+  // Restore what we know, then find out whose collection to show
   React.useEffect(() => {
-    if (isInitialized.current && Object.keys(vaultMetadata).length > 0) {
-      try {
-        localStorage.setItem(STORAGE_KEY_VAULT, JSON.stringify(vaultMetadata));
-      } catch (e) {
-        console.error("Failed to save vault metadata to localStorage:", e);
-        if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-          console.error("Quota exceeded! We recommend clicking 'Force Refresh' to clean old high-size data.");
+    if (isInitialized.current) return;
+    isInitialized.current = true;
+
+    collectionRef.current = loadCollection();
+    setReleases(collectionRef.current.releases);
+    vaultMetadataRef.current = loadReleaseDetails();
+    setVaultMetadata(vaultMetadataRef.current);
+    storedYearsRef.current = loadMasterYears();
+    setStoredYears(storedYearsRef.current);
+
+    fetch('/api/auth/me')
+      .then(res => res.json())
+      .then(data => {
+        const username: string | null = data.authenticated ? data.username : null;
+
+        // Logged in, logged out, or another account: the stored collection is not theirs
+        if (loadUser() !== username) {
+          collectionRef.current = EMPTY_COLLECTION;
+          setReleases([]);
+          clearCollection();
+          saveUser(username);
         }
-      }
-    }
-  }, [vaultMetadata]);
 
-  React.useEffect(() => {
-    masterYearsRef.current = masterYears;
-    if (isInitialized.current && Object.keys(masterYears).length > 0) {
-      try {
-        localStorage.setItem(STORAGE_KEY_MASTER_YEARS, JSON.stringify(masterYears));
-      } catch (e) {
-        console.error("Failed to save master years to localStorage:", e);
-      }
-    }
-  }, [masterYears]);
+        setUser(username ? { username } : null);
+        loadCollectionValue();
+        setIsAuthReady(true);
+      });
+  }, [loadCollectionValue]);
 
   // Derived values — no extra setState, no cascading re-renders
-  const syncedCount = releases.length;
-  const progress = isSyncing && totalItems > 0
-    ? Math.min(100, Math.round((releases.length / totalItems) * 100))
-    : !isSyncing && releases.length > 0 ? 100 : 0;
+  const syncedCount = isSyncing ? downloadedCount : releases.length;
+  const progress = isSyncing
+    ? totalItems > 0 ? Math.min(100, Math.round((downloadedCount / totalItems) * 100)) : 0
+    : releases.length > 0 ? 100 : 0;
+  const masterYears = useMemo(
+    () => Object.fromEntries(Object.entries(storedYears).map(([id, { year }]) => [id, year])),
+    [storedYears]
+  );
 
-  const startMasterEnrichment = useCallback(async (releasesToEnrich: DiscogsRelease[], force: boolean = false) => {
+  const startMasterEnrichment = useCallback(async (releasesToEnrich: DiscogsRelease[]) => {
     if (masterSyncInProgress.current) return;
 
-    // Collect unique master IDs that we haven't fetched yet (or all if force)
-    const uniqueMasterIds = [...new Set(
-      releasesToEnrich
-        .map(r => r.basic_information.master_id)
-        .filter((id): id is number => !!id && id > 0)
-    )];
+    const masterIds = new Set(releasesToEnrich.map(r => r.basic_information.master_id).filter(id => id > 0));
+    const missing = [...masterIds].filter(id => !(id in storedYearsRef.current));
+    if (missing.length === 0) return;
 
-    const toFetch = force
-      ? uniqueMasterIds
-      : uniqueMasterIds.filter(id => !(id in masterYearsRef.current));
-
-    if (toFetch.length === 0) {
-      console.log('[Masters] All master years already cached.');
-      return;
-    }
-
-    console.log(`[Masters] Starting enrichment for ${toFetch.length} masters...`);
     masterSyncInProgress.current = true;
     setIsSyncingMasters(true);
     setMasterSyncedCount(0);
-    setMasterTotalCount(toFetch.length);
-
-    // No client-side delay needed — the server-side queue in rateLimiter.ts
-    // serializes all Discogs API calls at 1200ms intervals per user.
-    // We just fire all requests; they'll queue server-side and resolve in order.
-
-    const BATCH_SIZE = 5;
+    setMasterTotalCount(missing.length);
     try {
-      let batch: Record<number, number> = {};
-      let batchCount = 0;
-
-      for (const masterId of toFetch) {
-        const res = await enqueueDiscogsRequest(() => fetch(`/api/discogs/master/${masterId}`));
-        if (res.ok) {
-          const data = await res.json();
-          if (data.year) {
-            batch[masterId] = data.year;
-          }
-        }
-        batchCount++;
-
-        if (batchCount >= BATCH_SIZE) {
-          const captured = batch;
-          const count = batchCount;
-          setMasterYears(prev => ({ ...prev, ...captured }));
-          setMasterSyncedCount(prev => prev + count);
-          batch = {};
-          batchCount = 0;
-        }
-      }
-
-      // Flush remaining
-      if (batchCount > 0) {
-        setMasterYears(prev => ({ ...prev, ...batch }));
-        setMasterSyncedCount(prev => prev + batchCount);
-      }
+      await fetchDetails<MasterYear>('master', missing, (found, count) => {
+        const fetchedAt = Date.now();
+        const years = Object.values(found).map(({ id, year }) => [id, { year: year ?? 0, fetchedAt }]);
+        storedYearsRef.current = { ...storedYearsRef.current, ...Object.fromEntries(years) };
+        setStoredYears(storedYearsRef.current);
+        saveMasterYears(storedYearsRef.current);
+        setMasterSyncedCount(prev => prev + count);
+      });
     } catch (error) {
       console.error('[Masters] Enrichment error:', error);
     } finally {
       setIsSyncingMasters(false);
       masterSyncInProgress.current = false;
-      console.log('[Masters] Enrichment complete.');
     }
   }, []);
 
-  const startSync = useCallback(async (initialReleases: DiscogsRelease[] = [], totalCount: number = 0, force: boolean = false) => {
-    if ((syncInProgress.current || syncCompleted.current) && !force) return;
-    
-    syncInProgress.current = true;
-    setIsSyncing(true);
+  const startSync = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
+    if (hasSynced.current && !force) return;
+    hasSynced.current = true;
+    const thisSync = ++latestSync.current;
+    const isOutdated = () => thisSync !== latestSync.current; // a forced sync took over
 
-    if (force) {
-      setReleases([]);
-      vaultMetadataRef.current = {};
-      setVaultMetadata({});
-      setVaultScannedCount(0);
-      setMasterYears({});
-      setMasterSyncedCount(0);
-      localStorage.removeItem(STORAGE_KEY_RELEASES);
-      localStorage.removeItem(STORAGE_KEY_VAULT);
-      localStorage.removeItem(STORAGE_KEY_MASTER_YEARS);
-      syncCompleted.current = false;
-    }
-
-    // Merge initial releases if we don't have them yet
-    setReleases(prev => {
-      const existingIds = new Set(prev.map(r => r.instance_id));
-      const newItems = initialReleases.filter(r => !existingIds.has(r.instance_id));
-      return [...prev, ...newItems];
-    });
-
-    if (totalCount > 0) {
-      setTotalItems(totalCount);
-    }
-
-    // Track all releases locally so master enrichment always gets the complete set,
-    // even if React hasn't flushed all setReleases calls yet.
-    // instance_id identifies a copy; someone can own several copies of the same release (id).
-    const seenIds = new Set(initialReleases.map(r => r.instance_id));
-    const allReleases: DiscogsRelease[] = [...initialReleases];
-    let syncedSuccessfully = false;
+    const known = collectionRef.current;
+    const isKnown = !force && known.releases.length > 0 && isFresh(known.fetchedAt, MAX_AGE.collection);
+    const beginDownload = () => {
+      setDownloadedCount(0);
+      setIsSyncing(true);
+    };
 
     try {
-      let currentPage = 1;
-      const perPage = 50;
-      let hasNext = true;
+      if (!isKnown) beginDownload();
+      if (force) loadCollectionValue();
 
-      // If we have initial releases, start from page 2 unless we are forcing
-      if (initialReleases.length > 0 && !force) {
-        currentPage = 2;
-      }
+      let first = await fetchCollectionPage(1, { force });
+      if (isOutdated()) return;
+      setTotalItems(first.pagination.items);
 
-      while (hasNext) {
-        const res = await enqueueDiscogsRequest(() => fetch(`/api/discogs/sync?page=${currentPage}&per_page=${perPage}${force ? '&force=true' : ''}`));
-        if (!res.ok) break;
+      const merged = isKnown ? mergeNewest(known.releases, first) : null;
+      if (merged) {
+        // Keep fetchedAt: only page 1 is new, the rest is as old as it was
+        updateCollection({ releases: merged, fetchedAt: known.fetchedAt });
+      } else {
+        if (isKnown) beginDownload();
+        const onProgress = (downloaded: DiscogsRelease[]) => {
+          if (isOutdated()) return;
+          setDownloadedCount(downloaded.length);
+          // With a collection on screen already, wait for the complete new one
+          if (known.releases.length === 0) setReleases(downloaded);
+        };
 
-        const data = await res.json();
-        const incomingReleases = data.releases as DiscogsRelease[];
-
-        if (incomingReleases.length === 0) {
-          hasNext = false;
-          syncedSuccessfully = true;
-          break;
+        let result = await downloadCollection(first, onProgress);
+        if (!result.isConsistent && !isOutdated()) {
+          first = await fetchCollectionPage(1, { force: true });
+          setTotalItems(first.pagination.items);
+          result = await downloadCollection(first, onProgress);
         }
-
-        const newItems = incomingReleases.filter(r => !seenIds.has(r.instance_id));
-        newItems.forEach(r => seenIds.add(r.instance_id));
-        allReleases.push(...newItems);
-
-        setReleases(prev => {
-          const existingIds = new Set(prev.map(r => r.instance_id));
-          return [...prev, ...incomingReleases.filter(r => !existingIds.has(r.instance_id))];
-        });
-
-        // Update total items if provided in pagination
-        if (data.pagination.items > totalItems) {
-          setTotalItems(data.pagination.items);
-        }
-
-        if (!data.pagination.urls.next || currentPage >= data.pagination.pages) {
-          hasNext = false;
-          syncedSuccessfully = true;
-        } else {
-          currentPage++;
-        }
+        if (isOutdated()) return;
+        updateCollection({ releases: result.releases, fetchedAt: result.isConsistent ? first.fetchedAt ?? Date.now() : 0 });
       }
-
-      // Until here releases were only added to the locally cached ones, to keep the page usable.
-      // Now that the full collection is in, drop whatever is no longer part of it.
-      if (syncedSuccessfully) {
-        setReleases(allReleases);
-      }
+      // Only with a complete collection
+      startMasterEnrichment(collectionRef.current.releases);
     } catch (error) {
-      console.error("Sync error:", error);
+      console.error('Sync error:', error);
     } finally {
-      setIsSyncing(false);
-      syncInProgress.current = false;
-      syncCompleted.current = true;
+      if (!isOutdated()) setIsSyncing(false);
     }
-
-    // Only kick off master enrichment if we have a complete dataset.
-    // Using allReleases (local accumulator) avoids the setReleases-as-reader hack
-    // and ensures we never enrich against partial data from a failed/interrupted sync.
-    if (syncedSuccessfully) {
-      console.log(`[Masters] Sync complete (${allReleases.length} releases). Starting enrichment...`);
-      setTimeout(() => startMasterEnrichment(allReleases, force), 500);
-    } else {
-      console.warn(`[Masters] Sync did not complete cleanly — skipping master enrichment to avoid partial data.`);
-    }
-  }, [totalItems, startMasterEnrichment]);
+  }, [loadCollectionValue, startMasterEnrichment, updateCollection]);
 
   const syncVaultData = useCallback(async (candidateIds: number[]) => {
     if (vaultSyncInProgress.current) return;
+
+    const missing = candidateIds.filter(id => !vaultMetadataRef.current[id]);
     vaultSyncInProgress.current = true;
     setIsSyncingVault(true);
-    setVaultScannedCount(0);
+    setVaultScannedCount(candidateIds.length - missing.length);
     setVaultTotalCount(candidateIds.length);
-
-    const BATCH_SIZE = 5;
     try {
-      let batch: Record<number, ReleaseDetails> = {};
-      let batchCount = 0;
-      let scannedCount = 0;
-
-      for (const id of candidateIds) {
-        scannedCount++;
-
-        if (!vaultMetadataRef.current[id]) {
-          const res = await enqueueDiscogsRequest(() => fetch(`/api/discogs/release/${id}`));
-          if (res.ok) {
-            const details = await res.json();
-            batch[id] = details;
-            batchCount++;
-          }
-        }
-
-        if (batchCount >= BATCH_SIZE || (scannedCount % BATCH_SIZE === 0)) {
-          if (batchCount > 0) {
-            const captured = batch;
-            setVaultMetadataAndRef(prev => ({ ...prev, ...captured }));
-            batch = {};
-            batchCount = 0;
-          }
-          setVaultScannedCount(scannedCount);
-        }
-      }
-
-      // Flush remaining
-      if (batchCount > 0) {
-        setVaultMetadataAndRef(prev => ({ ...prev, ...batch }));
-      }
-      setVaultScannedCount(scannedCount);
+      await fetchDetails<ReleaseDetails>('release', missing, (found, count) => {
+        vaultMetadataRef.current = { ...vaultMetadataRef.current, ...found };
+        setVaultMetadata(vaultMetadataRef.current);
+        saveReleaseDetails(vaultMetadataRef.current);
+        setVaultScannedCount(prev => prev + count);
+      });
     } catch (error) {
-      console.error("Vault sync error:", error);
+      console.error('Vault sync error:', error);
     } finally {
       setIsSyncingVault(false);
       vaultSyncInProgress.current = false;
     }
-  }, [setVaultMetadataAndRef]);
+  }, []);
 
   return (
     <DiscogsSyncContext.Provider value={{

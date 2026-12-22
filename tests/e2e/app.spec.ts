@@ -42,8 +42,8 @@ test('record details open with market prices and close again', async ({ page }) 
 
 test('genre page ranks genres and opens their records', async ({ page }) => {
   await page.goto('/genre');
-  const rock = page.getByRole('button', { name: /01\s*Rock\s*3\s*records/i });
-  await expect(rock).toBeVisible();
+  const rock = page.getByRole('button', { name: /0[12]\s*Rock\s*3\s*records/i });
+  await expect(rock).toBeVisible(); // shares first place with Electronic
   await rock.click();
   await expect(page.getByRole('heading', { name: 'Crate Digging' })).toBeVisible();
   await expect(page.getByText('1 / 3')).toBeVisible();

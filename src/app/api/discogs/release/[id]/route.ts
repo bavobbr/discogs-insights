@@ -3,6 +3,7 @@ import { fetchReleaseDetails, DiscogsAuth } from '@/lib/discogs';
 import { RateLimitError } from '@/lib/rateLimiter';
 import { cookies } from 'next/headers';
 import { readReleaseDetails, writeReleaseDetails } from '@/lib/discogsCache';
+import { CACHE_HIT } from '@/lib/cachePolicy';
 
 export async function GET(
   _request: NextRequest,
@@ -34,8 +35,8 @@ export async function GET(
   }
 
   try {
-    const cached = await readReleaseDetails(id);
-    if (cached) return NextResponse.json(cached);
+    const cached = (await readReleaseDetails([id]))[id];
+    if (cached) return NextResponse.json(cached, CACHE_HIT);
 
     const data = await fetchReleaseDetails(id, auth);
 
@@ -43,7 +44,7 @@ export async function GET(
       return NextResponse.json({ error: 'Failed to fetch from Discogs' }, { status: 500 });
     }
 
-    writeReleaseDetails(id, data).catch(() => {});
+    await writeReleaseDetails(data);
     return NextResponse.json(data);
   } catch (error) {
     if (error instanceof RateLimitError) {

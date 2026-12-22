@@ -234,7 +234,7 @@ test('no text is pure white', async ({ page }) => {
   expect.soft(await pureWhiteTexts(page), 'artists').toEqual([]);
 
   await page.goto('/genre');
-  await page.getByRole('button', { name: /01\s*Rock/i }).click();
+  await page.getByRole('button', { name: /0[12]\s*Rock\s*3\s*records/i }).click();
   await expect(page.getByRole('link', { name: 'Discogs Info' })).toBeVisible();
   expect.soft(await pureWhiteTexts(page), 'genre and crate digging').toEqual([]);
 

@@ -34,7 +34,7 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 
 ### ⚡ Pulse Sync Engine
 - A custom background synchronization engine that **batch-fetches** your Discogs collection in real-time with live progress tracking in the nav bar.
-- Force-refresh support to bypass cache and pull latest collection data.
+- A return visit checks for changes with a single request; Refresh downloads the whole collection again.
 - A **lean data-scrubbing strategy** prevents `localStorage` quota overflows for large collections.
 
 ### 📅 Original Release Year Enrichment
@@ -119,6 +119,10 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     └── lib/
         ├── discogs.ts            # Discogs API wrapper and data processing
         ├── oauth.ts              # OAuth 1.0a helpers (request/access token, identity)
+        ├── cachePolicy.ts        # Maximum age of every kind of Discogs data, for browser and server
+        ├── browserCache.ts       # What the browser remembers between visits (localStorage)
+        ├── discogsCache.ts       # Server cache shared by all visitors (KV)
+        ├── kv.ts                 # Key-value store client (Upstash Redis)
         ├── rateLimiter.ts        # Server-side fast-fail rate limit guard (Vercel KV in prod, in-memory in dev)
         ├── clientRateLimiter.ts  # Client-side request queue — paces all Discogs API calls at ~50 req/min
         └── personaStorage.ts     # Persona persistence abstraction (Vercel KV + Blob in prod, filesystem in dev)
@@ -144,7 +148,7 @@ The end-to-end tests run the real app and API routes against a small invented co
 
 ### Discogs Rate Limiting (Two-Layer Design)
 
-Discogs enforces a hard limit of ~60 requests/minute per user. The app handles this with two cooperating layers:
+Discogs enforces a hard limit of ~60 requests/minute. The app handles this with two cooperating layers:
 
 | Layer | Location | Mechanism |
 |-------|----------|-----------|
@@ -153,7 +157,28 @@ Discogs enforces a hard limit of ~60 requests/minute per user. The app handles t
 
 In production the server guard persists last-request timestamps in **Vercel KV** so the state is shared across serverless function instances. In local dev it falls back to a `globalThis` Map.
 
+When Discogs itself answers 429, the server passes that on the same way, and the client waits and retries (up to 5 attempts). Answers from the server cache cost no Discogs request, so the client does not space those out.
+
 Gemini and OAuth calls are **not** routed through the Discogs rate limiter.
+
+### Caching
+
+Discogs data is cached in two places. `cachePolicy.ts` sets how old it may get, for both. Everything is stored with the time it was fetched from Discogs, so the two ages never add up.
+
+| Data | Maximum age | Browser (`browserCache.ts`) | Server (`discogsCache.ts`, KV) |
+|------|-------------|------------------------------|--------------------------------|
+| Collection | 6 hours | Yes | Guests only; signed-in users always get theirs live |
+| Collection value | 6 hours | No | Guests only |
+| Release details (price, want/have, country) | 6 hours | Yes | Shared by all users |
+| Original release years | 30 days | Yes | Shared by all users |
+
+Six hours is the limit in the [Discogs API terms](https://support.discogs.com/hc/en-us/articles/360009334593). Release years are a deliberate exception: they practically never change.
+
+- **Bulk lookup**: `/api/discogs/cached` returns up to 100 cached releases or masters per request and never calls Discogs. Only what is missing goes through the rate-limited queue.
+- **Change check**: the collection is fetched newest first. If page 1 and the total count explain the difference with the stored copy, nothing else is downloaded.
+- **Consistent pages**: cached guest pages belong to the page 1 they were fetched with and expire together. If the collection changes during a download, it starts over once.
+- **Only successes are cached**: a failed request is tried again on the next visit.
+- Next.js' own fetch cache is not used, and in local development (no KV) only the browser cache is active.
 
 ### Persona Storage Abstraction
 
