@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const data = await fetchCollection(auth, page, perPage, force);
+    const data = await fetchCollection(auth, page, perPage);
 
     if (!data) {
       return NextResponse.json({ error: 'Failed to fetch from Discogs' }, { status: 500 });

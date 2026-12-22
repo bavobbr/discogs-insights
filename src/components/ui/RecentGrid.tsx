@@ -59,7 +59,9 @@ export function RecentGrid({ releases, initialCount = 20, step = 10 }: { release
         observer.unobserve(currentSentinel);
       }
     };
-  }, [handleLoadMore, hasMore]);
+    // visibleCount: observe afresh after each batch. If the sentinel is still in range by then,
+    // the old observer sees no change and never fires again.
+  }, [handleLoadMore, hasMore, visibleCount]);
 
   const visibleReleases = releases.slice(0, visibleCount);
 

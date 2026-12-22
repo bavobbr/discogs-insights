@@ -175,13 +175,14 @@ export function TopAppBar() {
                       <p className="text-xs font-bold text-[#E5E2E1]">Guest Mode</p>
                       <p className="text-[10px] text-[#E5E2E1]/50 leading-tight mt-1">Viewing default library. Connect your own Discogs for personalized insights.</p>
                     </div>
-                    <Link 
+                    {/* A plain link: <Link> prefetches, which would start a Discogs login just by opening this menu */}
+                    <a
                       href="/api/auth/login"
                       className="flex items-center gap-3 px-4 py-3 text-left bg-primary hover:bg-primary/90 text-surface rounded-lg transition-all"
                     >
                       <span className="material-symbols-outlined text-sm font-bold">link</span>
                       <span className="text-xs font-black uppercase tracking-wider">Connect Discogs</span>
-                    </Link>
+                    </a>
                   </>
                 )}
               </div>

@@ -12,7 +12,7 @@ interface ExtendedGenreData extends GenreStyleData {
   offsetOuter: number;
 }
 
-export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
+export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]; recordCount: number }) {
   const [selectedGenre, setSelectedGenre] = useState<ExtendedGenreData | null>(null);
   const [hoveredGenre, setHoveredGenre] = useState<ExtendedGenreData | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<{name: string, count: number, releases: DiscogsRelease[]} | null>(null);
@@ -23,6 +23,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
     }
   }, [selectedGenre]);
 
+  // Records can have several genres, so this is the number of genre tags, not of records
   const total = data.reduce((sum, d) => sum + d.count, 0);
   const R_INNER = 40;
   const R_OUTER = 47.5;
@@ -259,7 +260,7 @@ export function GenreStyleMatrix({ data }: { data: GenreStyleData[] }) {
           <div className="absolute w-[100px] h-[100px] rounded-full bg-[#E5E2E1] flex flex-col items-center justify-center shadow-inner border-4 border-surface-container-lowest overflow-hidden z-30">
             <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/felt.png')]"></div>
             <div className={`relative flex flex-col items-center justify-center text-surface-container-lowest transition-all duration-500 ${hoveredGenre ? 'scale-110' : ''}`}>
-              <span className="font-label font-black text-2xl leading-none mb-0.5">{total}</span>
+              <span className="font-label font-black text-2xl leading-none mb-0.5">{recordCount}</span>
               <span className="font-label font-bold uppercase text-[8px] tracking-tighter">RECORDS</span>
               {hoveredGenre && (
                 <div className="absolute inset-[-4px] rounded-full border-2 border-primary/20 animate-ping"></div>

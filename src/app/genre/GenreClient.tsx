@@ -158,7 +158,7 @@ export function GenreClient() {
         {/* Genre Style Matrix Section (Primary) */}
         <section className="lg:col-span-7 mb-20 lg:mb-0">
           <div className="p-4 lg:p-8 bg-surface-container-low/20 rounded-3xl border border-[#E5E2E1]/5 backdrop-blur-xl">
-            <GenreStyleMatrix data={genreData} />
+            <GenreStyleMatrix data={genreData} recordCount={releases.length} />
           </div>
         </section>
 

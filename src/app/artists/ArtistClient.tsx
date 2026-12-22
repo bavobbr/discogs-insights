@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { analyzeArtists, ArtistData } from '@/lib/discogs';
 import { ArtistHero } from '@/components/ui/ArtistHero';
@@ -9,8 +9,14 @@ import { ArtistRankingRow } from '@/components/ui/ArtistRankingRow';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
 
 export function ArtistClient() {
-  const { releases, isSyncing } = useDiscogsSync();
+  const { releases, isSyncing, startSync, isAuthReady } = useDiscogsSync();
   const [selectedArtist, setSelectedArtist] = React.useState<ArtistData | null>(null);
+
+  useEffect(() => {
+    if (isAuthReady) {
+      startSync();
+    }
+  }, [isAuthReady, startSync]);
 
   const artistData = useMemo(() => {
     if (!releases.length) return [];

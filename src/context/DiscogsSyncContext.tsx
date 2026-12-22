@@ -293,8 +293,8 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
     // Merge initial releases if we don't have them yet
     setReleases(prev => {
-      const existingIds = new Set(prev.map(r => r.id));
-      const newItems = initialReleases.filter(r => !existingIds.has(r.id));
+      const existingIds = new Set(prev.map(r => r.instance_id));
+      const newItems = initialReleases.filter(r => !existingIds.has(r.instance_id));
       return [...prev, ...newItems];
     });
 
@@ -304,7 +304,8 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
     // Track all releases locally so master enrichment always gets the complete set,
     // even if React hasn't flushed all setReleases calls yet.
-    const seenIds = new Set(initialReleases.map(r => r.id));
+    // instance_id identifies a copy; someone can own several copies of the same release (id).
+    const seenIds = new Set(initialReleases.map(r => r.instance_id));
     const allReleases: DiscogsRelease[] = [...initialReleases];
     let syncedSuccessfully = false;
 
@@ -327,16 +328,17 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
         if (incomingReleases.length === 0) {
           hasNext = false;
+          syncedSuccessfully = true;
           break;
         }
 
-        const newItems = incomingReleases.filter(r => !seenIds.has(r.id));
-        newItems.forEach(r => seenIds.add(r.id));
+        const newItems = incomingReleases.filter(r => !seenIds.has(r.instance_id));
+        newItems.forEach(r => seenIds.add(r.instance_id));
         allReleases.push(...newItems);
 
         setReleases(prev => {
-          const existingIds = new Set(prev.map(r => r.id));
-          return [...prev, ...incomingReleases.filter(r => !existingIds.has(r.id))];
+          const existingIds = new Set(prev.map(r => r.instance_id));
+          return [...prev, ...incomingReleases.filter(r => !existingIds.has(r.instance_id))];
         });
 
         // Update total items if provided in pagination
@@ -350,6 +352,12 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
         } else {
           currentPage++;
         }
+      }
+
+      // Until here releases were only added to the locally cached ones, to keep the page usable.
+      // Now that the full collection is in, drop whatever is no longer part of it.
+      if (syncedSuccessfully) {
+        setReleases(allReleases);
       }
     } catch (error) {
       console.error("Sync error:", error);

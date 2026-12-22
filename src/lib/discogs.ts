@@ -114,7 +114,7 @@ export function getUserKey(auth?: DiscogsAuth): string {
   return auth?.username || DEFAULT_USERNAME || 'guest';
 }
 
-export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perPage: number = 100, force: boolean = false): Promise<CollectionResponse | null> {
+export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perPage: number = 100): Promise<CollectionResponse | null> {
   const username = getUsername(auth);
   const headers = getAuthHeaders(auth);
   const userKey = getUserKey(auth);
@@ -124,18 +124,13 @@ export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perP
     return null;
   }
 
-  const fetchOptions: RequestInit & { next?: { revalidate: number } } = {
-    headers,
-  };
-
-  if (force) {
-    fetchOptions.cache = 'no-store';
-  } else {
-    fetchOptions.next = { revalidate: 3600 };
-  }
-
   return enqueueDiscogsRequest(userKey, async () => {
-    const res = await fetch(`${API_URL}/users/${username}/collection/folders/0/releases?page=${page}&per_page=${perPage}`, fetchOptions);
+    const res = await fetch(`${API_URL}/users/${username}/collection/folders/0/releases?page=${page}&per_page=${perPage}`, {
+      headers,
+      // Next's cache answers with the old response while it refreshes, however old that is.
+      // Guests are served from KV before this is called (see discogsCache.ts).
+      cache: 'no-store',
+    });
     if (!res.ok) {
       console.error(`Failed to fetch collection from Discogs: ${res.statusText}`);
       return null;
@@ -481,7 +476,7 @@ export async function fetchCollectionValue(auth?: DiscogsAuth): Promise<Collecti
   return enqueueDiscogsRequest(userKey, async () => {
     const res = await fetch(`${API_URL}/users/${username}/collection/value`, {
       headers,
-      next: { revalidate: 3600 }
+      cache: 'no-store',
     });
 
     if (!res.ok) {

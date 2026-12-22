@@ -24,6 +24,7 @@ export function VaultClient() {
   } = useDiscogsSync();
   const [selectedRelease, setSelectedRelease] = React.useState<DiscogsRelease | null>(null);
   const vaultScannedRef = useRef(false);
+  const attemptedRef = useRef(new Set<number>());
 
   // Ensure releases are loaded (mirrors pattern used by Dashboard/Genre/Decades)
   useEffect(() => {
@@ -32,14 +33,19 @@ export function VaultClient() {
     }
   }, [isAuthReady, startSync]);
 
+  // The vault is about releases, so several copies of the same one are scanned and ranked once
+  const uniqueReleases = useMemo(() => [...new Map(releases.map(r => [r.id, r])).values()], [releases]);
+
   // Trigger a full collection scan for the vault
   useEffect(() => {
     // Only start the Vault sync once the main collection sync is finished (!isSyncing)
-    if (releases.length > 0 && !isSyncing && !isSyncingVault && Object.keys(vaultMetadata).length < releases.length) {
-      const allIds = releases.map(r => r.id);
-      syncVaultData(allIds);
-    }
-  }, [releases, isSyncing, isSyncingVault, syncVaultData, vaultMetadata]);
+    if (isSyncing || isSyncingVault) return;
+    // Try each record once per visit: one that keeps failing must not restart the scan forever
+    const missing = uniqueReleases.filter(r => !vaultMetadata[r.id] && !attemptedRef.current.has(r.id));
+    if (missing.length === 0) return;
+    missing.forEach(r => attemptedRef.current.add(r.id));
+    syncVaultData(uniqueReleases.map(r => r.id));
+  }, [uniqueReleases, isSyncing, isSyncingVault, syncVaultData, vaultMetadata]);
 
   useEffect(() => {
     if (!isSyncingVault && vaultTotalCount > 0 && !vaultScannedRef.current) {
@@ -50,7 +56,7 @@ export function VaultClient() {
 
   // Derived Categories
   const grails = useMemo(() => {
-    return [...releases]
+    return [...uniqueReleases]
       .filter(r => vaultMetadata[r.id]?.lowest_price !== undefined || r.rating === 5)
       .sort((a, b) => {
         const priceA = vaultMetadata[a.id]?.lowest_price || 0;
@@ -59,10 +65,10 @@ export function VaultClient() {
         return (b.rating || 0) - (a.rating || 0); // Fallback to rating
       })
       .slice(0, 11);
-  }, [releases, vaultMetadata]);
+  }, [uniqueReleases, vaultMetadata]);
   
   const mostCoveted = useMemo(() => {
-    return releases
+    return uniqueReleases
       .filter(c => vaultMetadata[c.id])
       .sort((a, b) => {
         const d_a = vaultMetadata[a.id];
@@ -72,11 +78,11 @@ export function VaultClient() {
         return ratioB - ratioA;
       })
       .slice(0, 8);
-  }, [releases, vaultMetadata]);
+  }, [uniqueReleases, vaultMetadata]);
 
   const hiddenGems = useMemo(() => {
     const grailIds = new Set(grails.map(g => g.id));
-    return releases
+    return uniqueReleases
       .filter(c => !grailIds.has(c.id) && c.rating === 5)
       .sort((a, b) => {
         const haveA = vaultMetadata[a.id]?.community.have || 999999;
@@ -84,7 +90,7 @@ export function VaultClient() {
         return haveA - haveB; // Lower "have" count = more of a "gem"
       })
       .slice(0, 8);
-  }, [releases, grails, vaultMetadata]);
+  }, [uniqueReleases, grails, vaultMetadata]);
 
   const openRelease = (release: DiscogsRelease, section: string) => {
     setSelectedRelease(release);

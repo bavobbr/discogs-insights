@@ -38,13 +38,15 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8);
       
+    const knownCount = releases.length - (countries["Unknown"] || 0);
     const maxLabelCount = sortedLabels[0]?.[1] || 1;
       
     return {
       topLabels: sortedLabels,
       topCountries: sortedCountries,
       uniqueLabelsCount: Object.keys(labels).length,
-      importCount: releases.length - (countries["US"] || 0) - (countries["Unknown"] || 0),
+      // Records that are not scanned yet (or have no country) say nothing about imports
+      importRatio: knownCount > 0 ? Math.round(((knownCount - (countries["US"] || 0)) / knownCount) * 100) : 0,
       maxLabelCount
     };
   }, [releases, vaultMetadata]);
@@ -70,7 +72,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
              <div className="px-5 py-3 bg-secondary/5 border border-secondary/10 rounded-xl backdrop-blur-md">
                 <p className="text-[9px] font-black uppercase tracking-[0.2em] text-secondary/40 mb-1">IMPORT RATIO</p>
                 <p className="text-2xl font-headline font-black text-secondary italic">
-                  {Math.round((data.importCount / Math.max(1, releases.length)) * 100)}%
+                  {data.importRatio}%
                 </p>
              </div>
           </div>

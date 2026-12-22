@@ -82,6 +82,7 @@ export default function RootLayout({
         <Analytics />
         <Script src="https://www.googletagmanager.com/gtag/js?id=G-1SS4X620KZ" strategy="afterInteractive" />
         <Script id="google-analytics" strategy="afterInteractive">{`
+          window['ga-disable-G-1SS4X620KZ'] = ['localhost', '127.0.0.1'].includes(location.hostname);
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());

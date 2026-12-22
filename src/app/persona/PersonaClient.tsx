@@ -33,9 +33,10 @@ interface PersonaData {
 }
 
 export default function PersonaClient() {
-  const { releases, isSyncing, isAuthReady, user } = useDiscogsSync();
+  const { releases, isSyncing, isAuthReady, user, startSync } = useDiscogsSync();
   const [persona, setPersona] = useState<PersonaData | null>(null);
   const [isLoadingText, setIsLoadingText] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
   const [isLoadingImages, setIsLoadingImages] = useState(false);
   const [overlayRelease, setOverlayRelease] = useState<DiscogsRelease | null>(null);
   const hasTriggered = useRef(false);
@@ -47,6 +48,12 @@ export default function PersonaClient() {
   };
 
   useEffect(() => {
+    if (isAuthReady) {
+      startSync();
+    }
+  }, [isAuthReady, startSync]);
+
+  useEffect(() => {
     if (!isAuthReady || isSyncing || releases.length === 0 || hasTriggered.current) return;
     hasTriggered.current = true;
     generatePersona();
@@ -54,6 +61,7 @@ export default function PersonaClient() {
 
   const generatePersona = async () => {
     setIsLoadingText(true);
+    setHasFailed(false);
     try {
       const res = await fetch('/api/persona', {
         method: 'POST',
@@ -64,7 +72,7 @@ export default function PersonaClient() {
         }),
       });
 
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`Persona request failed: ${res.status}`);
 
       const data: PersonaData = await res.json();
       setPersona(data);
@@ -79,6 +87,7 @@ export default function PersonaClient() {
 
     } catch (error) {
       console.error('Persona generation error:', error);
+      setHasFailed(true);
       setIsLoadingText(false);
     }
   };
@@ -122,7 +131,13 @@ export default function PersonaClient() {
       <main className="pt-24 pb-32 px-6 max-w-5xl mx-auto space-y-16">
 
         {/* Loading skeleton — nav stays visible, only content area spins */}
-        {isStubMode && (
+        {hasFailed && (
+          <div className="py-40 text-center space-y-4">
+            <h2 className="font-headline font-black text-2xl uppercase tracking-tighter">No signal</h2>
+            <p className="font-body italic text-lg text-on-surface-variant">Your persona could not be generated right now. Please try again later.</p>
+          </div>
+        )}
+        {isStubMode && !hasFailed && (
           <div className="flex flex-col items-center justify-center py-40 space-y-6 text-center animate-in fade-in duration-500">
             <div className="w-12 h-12 border-2 border-primary/20 border-t-primary rounded-full animate-spin-slow" />
             <div className="space-y-2 animate-pulse">

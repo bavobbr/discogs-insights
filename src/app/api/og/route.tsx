@@ -1,7 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
-
-const BASE = 'https://vinyl-pulse.app';
 
 // Colours
 const SURFACE  = '#131313';
@@ -10,16 +10,10 @@ const WHITE    = '#E5E2E1';
 const MUTED    = 'rgba(229,226,225,0.45)';
 const CARD_BG  = '#1E1E1E';
 
-// Cache font buffers across requests within the same server instance
-const fontBufferCache: Partial<Record<700 | 900, ArrayBuffer>> = {};
-
-async function loadFont(weight: 700 | 900): Promise<ArrayBuffer> {
-  if (fontBufferCache[weight]) return fontBufferCache[weight]!;
-  const url = `${BASE}/fonts/inter-${weight}.woff2`;
-  const buffer = await fetch(url).then(r => r.arrayBuffer());
-  fontBufferCache[weight] = buffer;
-  return buffer;
-}
+// Read from disk once per server instance. These must be TTF: ImageResponse cannot read WOFF2.
+const loadFont = (weight: 700 | 900) =>
+  readFile(join(process.cwd(), `src/assets/fonts/inter-${weight}.ttf`));
+const fontFiles = Promise.all([loadFont(700), loadFont(900)]);
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -28,10 +22,7 @@ export async function GET(request: NextRequest) {
   const description = searchParams.get('description') || 'A deep groove crate digger dashboard.';
   const image       = searchParams.get('image');   // persona portrait URL
 
-  const [boldFont, blackFont] = await Promise.all([
-    loadFont(700),
-    loadFont(900),
-  ]);
+  const [boldFont, blackFont] = await fontFiles;
 
   const fonts = [
     { name: 'Inter', data: boldFont,  weight: 700 as const, style: 'normal' as const },
@@ -64,7 +55,7 @@ export async function GET(request: NextRequest) {
           position: 'absolute', inset: 0,
           background: image
             ? 'linear-gradient(90deg, #131313 45%, rgba(19,19,19,0.6) 70%, rgba(19,19,19,0.1) 100%)'
-            : 'none',
+            : 'transparent',
           display: 'flex',
         }} />
 
