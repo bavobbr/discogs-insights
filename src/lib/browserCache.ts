@@ -1,8 +1,8 @@
 /**
  * What the browser remembers between visits (localStorage). See cachePolicy.ts for how long.
  *
- * The collection belongs to one user. Release details and master years are the same for everyone,
- * so they survive switching between accounts.
+ * The collection belongs to one user, and prices are in that user's currency. Master years are the
+ * same for everyone, so they survive switching between accounts.
  */
 
 import type { DiscogsRelease, ReleaseDetails } from './discogs';
@@ -59,8 +59,10 @@ export const clearCollection = () => localStorage.removeItem(KEYS.collection);
 
 export function loadReleaseDetails(): Record<number, ReleaseDetails> {
   const stored = (load(KEYS.releaseDetails) ?? {}) as Record<number, ReleaseDetails>;
-  return Object.fromEntries(Object.entries(stored).filter(([, d]) => isFresh(d?.fetchedAt, MAX_AGE.releaseDetails)));
+  return Object.fromEntries(Object.entries(stored).filter(([, d]) => d?.currency !== undefined && isFresh(d.fetchedAt, MAX_AGE.releaseDetails)));
 }
+
+export const clearReleaseDetails = () => localStorage.removeItem(KEYS.releaseDetails);
 
 export const saveReleaseDetails = (details: Record<number, ReleaseDetails>) => save(KEYS.releaseDetails, details);
 

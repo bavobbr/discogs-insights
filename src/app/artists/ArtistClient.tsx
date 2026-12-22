@@ -127,8 +127,8 @@ export function ArtistClient() {
         
         <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8">
            <div className="font-body text-sm text-on-surface/40 leading-relaxed max-w-sm">
-             Sorted by density / last play / weighted preference score. Index generated at 124.5bpm.
-             All metadata normalized for the Analog Archivist protocol.
+             Ranked by the number of records in your collection.
+             Compilations by various artists are not counted.
            </div>
            <div className="font-headline text-[8px] tracking-[0.4em] uppercase text-on-surface/20 md:text-right self-end">
              Deep Groove Systems ©1978-2024. <br />

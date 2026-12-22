@@ -5,6 +5,7 @@ import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { DiscogsRelease } from '@/lib/discogs';
 import { TopAppBar, BottomNavBar } from '@/components/layout/Navigation';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
+import { SharePersonaButton } from '@/components/ui/SharePersonaButton';
 import Image from 'next/image';
 import { trackPersonaGenerated, trackPersonaRefreshed } from '@/lib/analytics';
 
@@ -240,9 +241,11 @@ export default function PersonaClient() {
                   &quot;{persona!.description}&quot;
                 </p>
                 <div className="flex flex-wrap gap-4 pt-4">
-                  <button className="bg-primary-container text-on-primary-container px-8 py-4 font-label font-bold uppercase text-[10px] tracking-[0.2em] rounded-xs hover:opacity-90 transition-all active:scale-95 shadow-xl shadow-primary/10">
-                    SHARE IDENTITY
-                  </button>
+                  <SharePersonaButton
+                    title={persona!.title}
+                    description={persona!.description}
+                    portrait={persona!.images.male ?? persona!.images.female}
+                  />
                   {user && (
                     <button
                       onClick={() => {

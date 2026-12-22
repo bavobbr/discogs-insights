@@ -72,6 +72,9 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 | **Decade Heatmap** | A tactile, art-focused view of your collection's distribution across decades. Uses original release years where available. |
 | **Genre Matrix** | A deep-drill visualization to explore styles within your favorite genres via an interactive sunburst-style matrix. Features seamless navigation across genres and sub-styles. |
 
+### 🔎 Search
+- Find records on the homepage by artist, title or label, and filter by genre and original decade. Works on the synced collection, so it costs no Discogs requests.
+
 ### 📦 Infinite Scroll Collection
 - Seamlessly browse your entire record crate with automatic pagination.
 - Smooth scroll-to-load, no "load more" button needed.
@@ -170,7 +173,7 @@ Discogs data is cached in two places. `cachePolicy.ts` sets how old it may get, 
 |------|-------------|------------------------------|--------------------------------|
 | Collection | 6 hours | Yes | Guests only; signed-in users always get theirs live |
 | Collection value | 6 hours | No | Guests only |
-| Release details (price, want/have, country) | 6 hours | Yes | Shared by all users |
+| Release details (price, want/have, country) | 6 hours | Yes | Shared by all users with the same currency |
 | Original release years | 30 days | Yes | Shared by all users |
 
 Six hours is the limit in the [Discogs API terms](https://support.discogs.com/hc/en-us/articles/360009334593). Release years are a deliberate exception: they practically never change.

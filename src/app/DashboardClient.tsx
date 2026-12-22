@@ -1,13 +1,16 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, useEffect, useRef, useMemo, useState } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { AuthMessage } from '@/components/ui/AuthMessage';
+import { CollectionSearch } from '@/components/ui/CollectionSearch';
 import { RecentGrid } from '@/components/ui/RecentGrid';
 import { trackCollectionLoadComplete } from '@/lib/analytics';
+import { NO_FILTER, filterCollection, filterOptions, isFiltering } from '@/lib/search';
 
 export function DashboardClient() {
-  const { releases, startSync, totalItems, isSyncing, progress, isAuthReady, collectionValue } = useDiscogsSync();
+  const { releases, startSync, totalItems, isSyncing, progress, isAuthReady, collectionValue, masterYears } = useDiscogsSync();
+  const [filter, setFilter] = useState(NO_FILTER);
 
   useEffect(() => {
     if (isAuthReady) {
@@ -23,8 +26,10 @@ export function DashboardClient() {
     }
   }, [isSyncing, totalItems]);
 
+  const { genres, decades } = useMemo(() => filterOptions(releases, masterYears), [releases, masterYears]);
+
   const lightweightReleases = useMemo(() => {
-    return [...releases]
+    return filterCollection(releases, filter, masterYears)
       .sort((a, b) => {
         const dateA = new Date(a.date_added).getTime();
         const dateB = new Date(b.date_added).getTime();
@@ -45,7 +50,7 @@ export function DashboardClient() {
         formats: r.basic_information.formats?.map(f => [f.name, ...(f.descriptions || [])].join(', ')).join(' / ') || 'Unknown Format',
         dateAdded: r.date_added,
       }));
-  }, [releases]);
+  }, [releases, filter, masterYears]);
 
   return (
     <main className="pt-28 px-6 max-w-6xl mx-auto pb-32">
@@ -112,10 +117,14 @@ export function DashboardClient() {
       <section className="mb-12">
         <div className="flex justify-between items-end mb-8">
           <div>
-            <h2 className="font-headline font-black text-3xl sm:text-4xl lg:text-5xl uppercase tracking-tighter leading-none sm:leading-10 lg:leading-none">Recent Additions</h2>
-            <p className="font-body italic text-lg text-on-surface-variant mt-2">Freshly unboxed and cataloged in your rotation</p>
+            <h2 className="font-headline font-black text-3xl sm:text-4xl lg:text-5xl uppercase tracking-tighter leading-none sm:leading-10 lg:leading-none">{isFiltering(filter) ? 'Search Results' : 'Recent Additions'}</h2>
+            <p className="font-body italic text-lg text-on-surface-variant mt-2">{isFiltering(filter) ? 'Pulled from your crates, newest first' : 'Freshly unboxed and cataloged in your rotation'}</p>
           </div>
         </div>
+
+        {releases.length > 0 && (
+          <CollectionSearch filter={filter} onChange={setFilter} genres={genres} decades={decades} resultCount={lightweightReleases.length} />
+        )}
 
         <RecentGrid releases={lightweightReleases} />
 

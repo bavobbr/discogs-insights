@@ -72,6 +72,20 @@ test('a failed year lookup is not remembered as "no year"', async ({ request }) 
   });
 });
 
+test('prices in different currencies are kept apart', async ({ playwright, baseURL }) => {
+  const cachedFor = async (username: string) => {
+    const session = JSON.stringify({ token: 't', secret: 's', username });
+    const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Cookie: `discogs_session=${encodeURIComponent(session)}` } });
+    const me = await context.get('/api/auth/me'); // looks up the currency of the account
+    const cookie = me.headers()['set-cookie'].split(';')[0];
+    const details = await (await context.get('/api/discogs/cached?type=release&ids=104', { headers: { Cookie: cookie } })).json();
+    await context.dispose();
+    return details;
+  };
+  expect((await cachedFor('pound-user'))[104]).toMatchObject({ lowest_price: 250, currency: 'GBP' });
+  expect(await cachedFor('dollar-user')).toEqual({});
+});
+
 test('bulk lookup rejects bad input', async ({ request }) => {
   const tooMany = Array.from({ length: 101 }, (_, i) => i + 1).join();
   for (const query of ['type=user&ids=1', 'type=master&ids=', 'type=master&ids=1,x', `type=release&ids=${tooMany}`]) {

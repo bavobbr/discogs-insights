@@ -3,6 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { DiscogsRelease, ReleaseDetails } from '@/lib/discogs';
+import { formatPrice } from '@/lib/format';
 
 interface VaultPedestalProps {
   release: DiscogsRelease;
@@ -78,7 +79,7 @@ export function VaultPedestal({ release, details, rank, variant = 'large', onCli
             {details.lowest_price && (
               <div className="flex flex-col items-center">
                 <span className={`font-headline font-bold ${isSmall ? 'text-[8px]' : 'text-[10px]'} text-green-500/60 tracking-widest uppercase`}>VAL</span>
-                <span className={`font-headline font-black ${isSmall ? 'text-[10px]' : 'text-xs'} text-green-500`}>${details.lowest_price.toFixed(0)}</span>
+                <span className={`font-headline font-black ${isSmall ? 'text-[10px]' : 'text-xs'} text-green-500`}>{formatPrice(details.lowest_price, details.currency, { round: true })}</span>
               </div>
             )}
             <div className="flex flex-col items-center">

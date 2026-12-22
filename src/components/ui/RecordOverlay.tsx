@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { LightweightRelease } from './RecentGrid';
 import { PriceSuggestions } from '@/lib/discogs';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
+import { formatPrice } from '@/lib/format';
 
 export function RecordOverlay({ release, onClose }: { release: LightweightRelease, onClose: () => void }) {
   const [suggestions, setSuggestions] = React.useState<PriceSuggestions | null>(null);
@@ -141,7 +142,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
                   <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
                 ) : (
                   <span className="font-headline font-black text-xl text-primary">
-                    {suggestions?.["Mint (M)"] ? `$${suggestions["Mint (M)"].value.toFixed(2)}` : 'N/A'}
+                    {suggestions?.["Mint (M)"] ? formatPrice(suggestions["Mint (M)"].value, suggestions["Mint (M)"].currency) : 'N/A'}
                   </span>
                 )}
               </div>
@@ -151,7 +152,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
                   <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
                 ) : (
                   <span className="font-headline font-black text-xl text-secondary">
-                    {suggestions?.["Near Mint (NM or M-)"] ? `$${suggestions["Near Mint (NM or M-)"].value.toFixed(2)}` : 'N/A'}
+                    {suggestions?.["Near Mint (NM or M-)"] ? formatPrice(suggestions["Near Mint (NM or M-)"].value, suggestions["Near Mint (NM or M-)"].currency) : 'N/A'}
                   </span>
                 )}
               </div>

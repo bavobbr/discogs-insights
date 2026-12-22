@@ -11,10 +11,12 @@ interface ArtistRankingRowProps {
 export function ArtistRankingRow({ artist, rank, onClick }: ArtistRankingRowProps) {
   const rankLabel = rank < 10 ? `0${rank}` : `${rank}`;
   
-  // Heuristic for primary genre/style
-  const primaryGenre = artist.releases[0]?.basic_information.genres?.[0] || 
-                      artist.releases[0]?.basic_information.styles?.[0] || 
-                      "Various Styles";
+  // The two genres most of this artist's records are in
+  const genreCounts = new Map<string, number>();
+  for (const genre of artist.releases.flatMap(r => r.basic_information.genres ?? [])) {
+    genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
+  }
+  const topGenres = [...genreCounts].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([genre]) => genre);
 
   return (
     <div 
@@ -30,7 +32,7 @@ export function ArtistRankingRow({ artist, rank, onClick }: ArtistRankingRowProp
             {artist.name}
           </h3>
           <p className="font-body italic text-on-surface/60 group-hover:text-on-surface/90 transition-colors">
-            {primaryGenre} &amp; Experimental
+            {topGenres.join(' / ') || 'Genre unknown'}
           </p>
         </div>
       </div>

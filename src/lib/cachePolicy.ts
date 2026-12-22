@@ -11,6 +11,7 @@ export const MAX_AGE = {
   collection: 6 * HOUR,
   collectionValue: 6 * HOUR,
   releaseDetails: 6 * HOUR, // prices, want/have counts
+  accountCurrency: 6 * HOUR,
   masterYear: 30 * 24 * HOUR,
 } as const;
 

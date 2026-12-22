@@ -60,17 +60,26 @@ export async function writeCollectionValue(username: string, value: CollectionVa
   await write(`collection-value:${username}`, value, MAX_AGE.collectionValue);
 }
 
-// ─── Release details: community stats and lowest price ────────────────────────
+export const readAccountCurrency = (username: string) => read<string>(`currency:${username}`);
 
-export async function readReleaseDetails(ids: number[]): Promise<Record<number, ReleaseDetails>> {
-  const found = await readMany<ReleaseDetails>(ids.map(id => `release:${id}`));
+export const writeAccountCurrency = (username: string, currency: string) =>
+  write(`currency:${username}`, currency, MAX_AGE.accountCurrency);
+
+// ─── Release details: community stats and lowest price ────────────────────────
+//
+// Kept per currency, because Discogs gives the price in the currency of whoever asks.
+
+export async function readReleaseDetails(ids: number[], currency: string | null): Promise<Record<number, ReleaseDetails>> {
+  if (!currency) return {};
+  const found = await readMany<ReleaseDetails>(ids.map(id => `release:${currency}:${id}`));
   return Object.fromEntries(
     found.flatMap((details, i) => (details && isFresh(details.fetchedAt, MAX_AGE.releaseDetails) ? [[ids[i], details]] : []))
   );
 }
 
 export async function writeReleaseDetails(details: ReleaseDetails): Promise<void> {
-  await write(`release:${details.id}`, details, MAX_AGE.releaseDetails);
+  if (!details.currency) return;
+  await write(`release:${details.currency}:${details.id}`, details, MAX_AGE.releaseDetails);
 }
 
 // ─── Master years: original release year ──────────────────────────────────────

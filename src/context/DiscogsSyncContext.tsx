@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useRe
 import type { CollectionResponse, CollectionValue, DiscogsRelease, ReleaseDetails } from '@/lib/discogs';
 import type { MasterYear } from '@/lib/discogsCache';
 import {
-  EMPTY_COLLECTION, StoredCollection, StoredYear, clearCollection, loadCollection, loadMasterYears,
+  EMPTY_COLLECTION, StoredCollection, StoredYear, clearCollection, clearReleaseDetails, loadCollection, loadMasterYears,
   loadReleaseDetails, loadUser, saveCollection, saveMasterYears, saveReleaseDetails, saveUser,
 } from '@/lib/browserCache';
 import { BULK_LIMIT, COLLECTION_PAGE_SIZE, MAX_AGE, isFresh } from '@/lib/cachePolicy';
@@ -186,11 +186,14 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
       .then(data => {
         const username: string | null = data.authenticated ? data.username : null;
 
-        // Logged in, logged out, or another account: the stored collection is not theirs
+        // Logged in, logged out, or another account: the stored collection is not theirs, nor the currency of the prices
         if (loadUser() !== username) {
           collectionRef.current = EMPTY_COLLECTION;
           setReleases([]);
           clearCollection();
+          vaultMetadataRef.current = {};
+          setVaultMetadata({});
+          clearReleaseDetails();
           saveUser(username);
         }
 

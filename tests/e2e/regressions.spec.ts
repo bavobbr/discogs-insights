@@ -243,3 +243,55 @@ test('no text is pure white', async ({ page }) => {
   await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 40_000 });
   expect.soft(await pureWhiteTexts(page), 'vault').toEqual([]);
 });
+
+test('prices show the currency of the account', async ({ page }) => {
+  await page.goto('/vault'); // the mock account uses pounds
+  await expect(page.getByText('£250', { exact: true })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole('main').getByText(/^\$/)).toHaveCount(0);
+
+  await page.route('**/api/discogs/price-suggestions/*', (route) =>
+    route.fulfill({ json: { 'Mint (M)': { currency: 'EUR', value: 31.34 } } }));
+  await page.getByRole('link', { name: 'Collection', exact: true }).click();
+  await page.getByRole('button', { name: /Newest Arrival/ }).click();
+  await expect(page.getByText('€31.34')).toBeVisible();
+});
+
+test('artists are described by their own genres', async ({ page }) => {
+  await page.goto('/artists');
+  const row = page.getByRole('heading', { name: 'Kofi Lane' }).locator('xpath=..');
+  await expect(row).toContainText('Reggae');
+  await expect(page.getByText(/Experimental|last play|bpm/)).toHaveCount(0);
+});
+
+test.describe('sharing a persona', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/persona', (route) => route.fulfill({
+      json: {
+        title: 'The Mock Archivist', description: 'A collection built for testing.', microScenes: [],
+        images: { male: null, female: null }, imagesReady: true, lastGenerated: new Date().toISOString(),
+      },
+    }));
+    await page.route('**/api/persona/images', (route) => route.fulfill({ json: { images: { male: null, female: null } } }));
+  });
+
+  test('saves an image where the browser cannot share files', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }));
+    await page.goto('/persona');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Share identity' }).click();
+    expect((await download).suggestedFilename()).toBe('vinyl-pulse-persona.png');
+    await expect(page.getByRole('button', { name: 'Image saved' })).toBeVisible();
+  });
+
+  test('opens the share menu where there is one', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true });
+      Object.defineProperty(navigator, 'share', {
+        value: async ({ files, text }: ShareData) => { document.title = `${files![0].type} ${files![0].size > 5000} ${text}`; },
+      });
+    });
+    await page.goto('/persona');
+    await page.getByRole('button', { name: 'Share identity' }).click();
+    await expect(page).toHaveTitle(/^image\/png true .*The Mock Archivist/);
+  });
+});

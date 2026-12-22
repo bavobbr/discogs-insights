@@ -68,6 +68,7 @@ export interface ReleaseDetails {
     };
   };
   lowest_price: number | null;
+  currency: string | null; // of lowest_price, see accountCurrency.ts
   country: string;
   fetchedAt: number; // when this came from Discogs
 }
@@ -159,7 +160,7 @@ export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perP
 /**
  * Fetches extended metadata for a specific release to get community stats and pricing.
  */
-export async function fetchReleaseDetails(id: number, auth?: DiscogsAuth): Promise<ReleaseDetails | null> {
+export async function fetchReleaseDetails(id: number, currency: string | null, auth?: DiscogsAuth): Promise<ReleaseDetails | null> {
   const headers = getAuthHeaders(auth);
   const userKey = getUserKey(auth);
   if (!headers.Authorization) return null;
@@ -181,6 +182,7 @@ export async function fetchReleaseDetails(id: number, auth?: DiscogsAuth): Promi
     const scrubbed: ReleaseDetails = {
       id: data.id,
       lowest_price: data.lowest_price,
+      currency,
       country: data.country || "Unknown",
       fetchedAt,
       community: {
@@ -218,6 +220,22 @@ export async function fetchMasterYear(masterId: number, auth?: DiscogsAuth): Pro
     const data = await res.json();
     return data.year || null; // Discogs uses 0 for unknown
   });
+}
+
+/**
+ * The currency in the account's Discogs settings. Discogs only tells the owner of the account.
+ * Not queued: it is one small request per account every few hours, and must not hold up the collection.
+ */
+export async function fetchAccountCurrency(auth?: DiscogsAuth): Promise<string | null> {
+  const headers = getAuthHeaders(auth);
+  if (!headers.Authorization) return null;
+  try {
+    const res = await fetch(`${API_URL}/users/${encodeURIComponent(getUsername(auth))}`, { headers, cache: 'no-store' });
+    return res.ok ? (await res.json()).curr_abbr || null : null;
+  } catch (error) {
+    console.error('Account currency fetch error:', error);
+    return null;
+  }
 }
 
 /**
@@ -276,6 +294,17 @@ export function identifyVaultCandidates(releases: DiscogsRelease[]): DiscogsRele
     .slice(0, 40); // Rate limit safety buffer
 }
 
+/** Original release year if known, otherwise the year of this pressing. Null if Discogs has neither. */
+export function getYear(release: DiscogsRelease, masterYears: Record<number, number>): number | null {
+  const { master_id: masterId, year } = release.basic_information;
+  return (masterId > 0 && masterYears[masterId]) || year || null;
+}
+
+export function getDecade(release: DiscogsRelease, masterYears: Record<number, number>): string | null {
+  const year = getYear(release, masterYears);
+  return year ? `${Math.floor(year / 10) * 10}s` : null;
+}
+
 // masterYears: map of master_id -> original release year, fetched via /masters/{id}
 export function analyzeDecades(releases: DiscogsRelease[], masterYears: Record<number, number> = {}) {
   const decades: Record<string, { count: number; images: string[]; releases: DiscogsRelease[] }> = {
@@ -293,10 +322,8 @@ export function analyzeDecades(releases: DiscogsRelease[], masterYears: Record<n
   const uniqueYears = new Set<number>();
 
   for (const r of releases) {
-    const masterId = r.basic_information.master_id;
-    // Prefer original year from master record; fall back to pressing year
-    const year = (masterId && masterId > 0 && masterYears[masterId]) || r.basic_information.year;
-    if (!year || year === 0) continue; // Unknown
+    const year = getYear(r, masterYears);
+    if (!year) continue; // Unknown
     
     uniqueYears.add(year);
     const cover = r.basic_information.cover_image;

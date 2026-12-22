@@ -62,6 +62,7 @@ function respond(path, url) {
       community: { have: r.have, want: r.want, rating: { count: 10, average: 4.5 } },
     };
   }
+  if ((m = path.match(/^\/users\/([^/]+)$/))) return { username: m[1], curr_abbr: m[1].startsWith('dollar') ? 'USD' : 'GBP' };
   if (/^\/marketplace\/price_suggestions\/\d+$/.test(path)) return PRICE_SUGGESTIONS;
   return undefined;
 }

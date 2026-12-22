@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchReleaseDetails } from '@/lib/discogs';
 import { discogsErrorResponse } from '@/lib/apiResponses';
+import { getAccountCurrency } from '@/lib/accountCurrency';
 import { readAuth } from '@/lib/session';
 import { readReleaseDetails, writeReleaseDetails } from '@/lib/discogsCache';
 import { CACHE_HIT } from '@/lib/cachePolicy';
@@ -19,10 +20,11 @@ export async function GET(
   const auth = await readAuth();
 
   try {
-    const cached = (await readReleaseDetails([id]))[id];
+    const currency = await getAccountCurrency(auth);
+    const cached = (await readReleaseDetails([id], currency))[id];
     if (cached) return NextResponse.json(cached, CACHE_HIT);
 
-    const data = await fetchReleaseDetails(id, auth);
+    const data = await fetchReleaseDetails(id, currency, auth);
 
     if (!data) {
       return NextResponse.json({ error: 'Failed to fetch from Discogs' }, { status: 500 });
