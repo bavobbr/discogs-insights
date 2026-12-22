@@ -88,7 +88,7 @@ export function RecentGrid({ releases, initialCount = 20, step = 10 }: { release
       {hasMore && (
         <button 
           onClick={handleLoadMore}
-          className="mx-auto mt-4 px-8 py-3 border border-surface-container-high rounded-full font-headline font-bold text-xs uppercase tracking-widest text-on-surface/50 hover:bg-surface-container-high hover:text-primary transition-all active:scale-95 duration-200"
+          className="mx-auto mt-4 px-8 py-3 bg-surface-container-high rounded-xs font-headline font-bold text-xs uppercase tracking-widest text-on-surface/50 hover:bg-surface-bright hover:text-primary transition-all active:scale-95 duration-200"
         >
           Load More (+{Math.min(step, releases.length - visibleCount)})
         </button>

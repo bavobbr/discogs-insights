@@ -134,3 +134,63 @@ test('persona page says so when the analysis fails', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'No signal' })).toBeVisible();
   await expect(page.getByText('Capturing the Pulse...')).toBeHidden();
 });
+
+test('desktop menu stays on one line while syncing', async ({ page }) => {
+  // Hold the second page back, so the sync counter stays visible
+  await page.route('**/api/discogs/sync?page=2&*', () => {});
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  await expect(header.getByText(/Collection.*\d+ ?\/ ?\d+/i).filter({ visible: true })).toBeVisible();
+  for (const width of [1024, 1280, 1366, 1440, 1536, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wrapped = await header.locator('nav a:visible, h1:visible, button:visible').evaluateAll((elements) =>
+      elements.filter((el) => {
+        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(texts.currentNode);
+          if (range.getClientRects().length > 1) return true; // one box per line of text
+        }
+        return false;
+      }).map((el) => el.textContent));
+    expect(wrapped, `wrapped at ${width}px`).toEqual([]);
+    const inside = await header.evaluate((el) =>
+      [...el.querySelectorAll('nav a, button')].every((x) => x.getBoundingClientRect().right <= document.documentElement.clientWidth));
+    expect(inside, `fits at ${width}px`).toBe(true);
+    // Exactly one of the two menus is shown
+    await expect(page.getByRole('link', { name: /^(layers)?\s*decade/i })).toHaveCount(1);
+  }
+});
+
+for (const path of ['/', '/genre', '/artists', '/decades', '/vault', '/persona']) {
+  test(`${path} has a menu on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    await expect(page.getByRole('link', { name: /decades/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /persona/i })).toBeVisible();
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`sync strip does not cover the top of a page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/api/discogs/sync?page=2&*', () => {});
+    for (const path of ['/', '/genre', '/decades', '/vault', '/persona']) {
+      await page.goto(path);
+      await expect(page.getByText(/Loading collection/)).toBeVisible();
+      await expect(page.getByRole('main').getByText(/\w/).first()).toBeVisible();
+      const gap = await page.evaluate(() => {
+        const texts = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        let top = Infinity;
+        while (texts.nextNode()) {
+          range.selectNodeContents(texts.currentNode);
+          const box = range.getBoundingClientRect();
+          if (box.height > 0) top = Math.min(top, box.top);
+        }
+        return top - document.querySelector('header')!.getBoundingClientRect().bottom;
+      });
+      expect.soft(gap, path).toBeGreaterThanOrEqual(4);
+    }
+  });
+}

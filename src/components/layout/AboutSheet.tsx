@@ -23,7 +23,7 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
       />
 
       {/* Sheet */}
-      <div className="relative w-full sm:max-w-md mx-auto bg-[#1A1A1A]/95 backdrop-blur-xl rounded-t-2xl sm:rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.6)] animate-in slide-in-from-bottom-4 duration-300 overflow-hidden">
+      <div className="relative w-full sm:max-w-md mx-auto bg-[#1A1A1A]/95 backdrop-blur-xl rounded-t-xl sm:rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.6)] animate-in slide-in-from-bottom-4 duration-300 overflow-hidden">
 
         {/* Vinyl ring decoration */}
         <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full border border-white/3 pointer-events-none" />
@@ -44,7 +44,7 @@ export function AboutSheet({ onClose }: AboutSheetProps) {
             </div>
             <button
               onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 transition-colors text-[#E5E2E1]/60 hover:text-[#E5E2E1] active:scale-90"
+              className="w-7 h-7 flex items-center justify-center rounded-xs bg-white/5 hover:bg-white/10 transition-colors text-[#E5E2E1]/60 hover:text-[#E5E2E1] active:scale-90"
             >
               <span className="material-symbols-outlined text-base">close</span>
             </button>

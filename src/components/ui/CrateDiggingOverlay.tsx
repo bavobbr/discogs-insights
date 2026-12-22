@@ -93,7 +93,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
       {/* Close button — fixed, always reachable on mobile regardless of scroll */}
       <button
         onClick={onClose}
-        className="fixed top-4 right-4 z-70 w-10 h-10 bg-black/40 hover:bg-white/20 backdrop-blur-xl border border-white/20 rounded-full flex items-center justify-center text-white shadow-xl transition-all group pointer-events-auto"
+        className="fixed top-4 right-4 z-70 w-10 h-10 bg-black/40 hover:bg-white/20 backdrop-blur-xl rounded-xs flex items-center justify-center text-white shadow-xl transition-all group pointer-events-auto"
         aria-label="Close overlay"
       >
         <span className="material-symbols-outlined text-[20px] opacity-70 group-hover:opacity-100 transition-opacity">close</span>
@@ -186,7 +186,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
           <div className="flex items-center gap-8">
             <button
               onClick={() => handleFlip('prev')}
-              className={`w-12 h-12 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`w-12 h-12 rounded-xs bg-surface-container-high flex items-center justify-center hover:bg-surface-bright active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={isFlipping || releases.length <= 1}
             >
               <span className="material-symbols-outlined text-white">chevron_left</span>
@@ -204,7 +204,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
 
             <button
               onClick={() => handleFlip('next')}
-              className={`w-12 h-12 rounded-full border border-white/10 flex items-center justify-center hover:bg-white/5 active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`w-12 h-12 rounded-xs bg-surface-container-high flex items-center justify-center hover:bg-surface-bright active:scale-90 transition-all ${releases.length <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
               disabled={isFlipping || releases.length <= 1}
             >
               <span className="material-symbols-outlined text-white">chevron_right</span>

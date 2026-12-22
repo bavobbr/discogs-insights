@@ -47,7 +47,7 @@ export function DecadesClient() {
   ];
 
   return (
-    <main className="pt-24 pb-32 px-6 min-h-screen max-w-6xl mx-auto">
+    <main className="pt-28 pb-32 px-6 min-h-screen max-w-6xl mx-auto">
       {/* Header Section */}
       <section className="mb-16">
         <div className="flex justify-between items-end">
@@ -74,11 +74,11 @@ export function DecadesClient() {
         </div>
 
         {/* Insights Surface (Secondary) */}
-        <section className="lg:col-span-4 bg-surface-container-high/30 p-8 rounded-3xl border border-[#E5E2E1]/5 backdrop-blur-md">
+        <section className="lg:col-span-4 bg-surface-container-low p-8 rounded-xl">
           <h3 className="font-headline font-bold uppercase text-xs tracking-[0.3em] text-secondary mb-8">Collection Analysis</h3>
           <div className="space-y-8">
             <div className="flex items-start gap-5">
-              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
+              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl">
                 <span className="material-symbols-outlined text-primary">timeline</span>
               </div>
               <div>
@@ -88,7 +88,7 @@ export function DecadesClient() {
             </div>
             
             <div className="flex items-start gap-5">
-              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
+              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl">
                 <span className="material-symbols-outlined text-secondary">update</span>
               </div>
               <div>
@@ -98,7 +98,7 @@ export function DecadesClient() {
             </div>
 
             <div className="flex items-start gap-5">
-              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl border border-[#E5E2E1]/5">
+              <div className="w-12 h-12 shrink-0 bg-surface-container-lowest flex items-center justify-center rounded-xl">
                 <span className="material-symbols-outlined text-tertiary">analytics</span>
               </div>
               <div>

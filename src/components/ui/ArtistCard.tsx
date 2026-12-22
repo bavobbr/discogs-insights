@@ -49,7 +49,7 @@ export function ArtistCard({ artist, rank, aspect = 'square', delay = 0, onClick
           {artist.name}
         </h3>
         
-        <div className="flex justify-between items-center border-t border-white/10 pt-3 mt-1">
+        <div className="flex justify-between items-center pt-2">
           <span className="font-headline text-[10px] font-black tracking-[0.2em] opacity-40 uppercase">
             {artist.count} RECORDS
           </span>

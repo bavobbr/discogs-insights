@@ -116,7 +116,7 @@ export function VaultClient() {
   });
 
   return (
-    <main className="pt-24 pb-32 px-6 min-h-screen max-w-6xl mx-auto bg-[#090909] text-on-surface">
+    <main className="pt-28 pb-32 px-6 min-h-screen max-w-6xl mx-auto bg-[#090909] text-on-surface">
       {/* Header */}
       <section className="mb-20 text-center">
         <span className="font-headline font-bold uppercase text-[10px] tracking-[0.5em] text-primary mb-4 block animate-in fade-in slide-in-from-bottom-4 duration-700">PRIVATE ARCHIVE</span>
@@ -126,7 +126,7 @@ export function VaultClient() {
         
         {/* Progress Header / Integrity Meter — only shown while scanning */}
         {isSyncingVault && (
-          <div className="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-surface-container-low/30 border border-white/5 backdrop-blur-xs">
+          <div className="max-w-xl mx-auto mt-12 p-6 rounded-xl bg-surface-container-low">
              <div className="flex justify-between items-center mb-4">
                 <span className="font-headline font-bold text-[10px] tracking-[0.2em] text-on-surface-variant uppercase">Archive Integrity</span>
                 <span className="font-headline font-black text-sm text-primary">
@@ -193,7 +193,7 @@ export function VaultClient() {
         {/* Rarity & Demand Matrix */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-16 mb-32">
            {/* Most Coveted - High Want/Have Ratio */}
-           <div className="bg-surface-container-low/20 p-8 rounded-3xl border border-white/5 backdrop-blur-md">
+           <div className="bg-surface-container-low p-8 rounded-xl">
               <div className="flex justify-between items-center mb-8">
                   <h3 className="font-headline font-black text-xl uppercase tracking-tighter text-secondary">Most Coveted</h3>
                   <span className="font-headline font-semibold text-[10px] text-secondary/60 tracking-widest uppercase italic">WANT/HAVE RATIO</span>
@@ -235,7 +235,7 @@ export function VaultClient() {
          </div>
 
          {/* Hidden Gems - High Rating, Low Have */}
-         <div className="bg-surface-container-low/20 p-8 rounded-3xl border border-white/5 backdrop-blur-md">
+         <div className="bg-surface-container-low p-8 rounded-xl">
             <div className="flex justify-between items-center mb-8">
                 <h3 className="font-headline font-black text-xl uppercase tracking-tighter text-tertiary">Hidden Gems</h3>
                 <span className="font-headline font-semibold text-[10px] text-tertiary/60 tracking-widest uppercase italic">RARE PERSONAL FAVORITES</span>
@@ -267,7 +267,7 @@ export function VaultClient() {
                     </div>
                   ))
                 ) : (
-                  <div className="py-12 text-center border border-dashed border-white/10 rounded-xl">
+                  <div className="py-12 text-center bg-surface-container-lowest rounded-xl">
                     <p className="font-body italic text-sm text-on-surface-variant/60">No hidden gems identified yet.<br/>Rate your records 5 stars to unlock this section.</p>
                   </div>
                 )}

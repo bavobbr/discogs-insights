@@ -78,7 +78,7 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
               <div
                 key={decade.id}
                 onClick={() => openDecade(decade)}
-                className="relative bg-surface p-5 flex flex-col justify-between aspect-2/1 col-span-2 group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md border border-surface-container-high hover:border-primary/50"
+                className="relative bg-surface-container-low p-5 flex flex-col justify-between aspect-2/1 col-span-2 group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md"
               >
 
                 {renderBackgroundMosaic(decade)}
@@ -110,7 +110,7 @@ export function DecadeHeatmap({ data }: { data: DecadeData[] }) {
             <div
               key={decade.label}
               onClick={() => openDecade(decade)}
-              className="relative bg-surface flex flex-col justify-between aspect-square group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md border border-surface-container-high hover:border-surface-variant"
+              className="relative bg-surface-container-low flex flex-col justify-between aspect-square group active:scale-95 cursor-pointer transition-transform overflow-hidden rounded-md"
             >
 
               {renderBackgroundMosaic(decade)}

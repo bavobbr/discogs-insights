@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { DiscogsRelease } from '@/lib/discogs';
-import { TopAppBar } from '@/components/layout/Navigation';
+import { TopAppBar, BottomNavBar } from '@/components/layout/Navigation';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
 import Image from 'next/image';
 import { trackPersonaGenerated, trackPersonaRefreshed } from '@/lib/analytics';
@@ -121,6 +121,7 @@ export default function PersonaClient() {
   return (
     <>
       <TopAppBar />
+      <BottomNavBar />
       {overlayRelease && (
         <CrateDiggingOverlay
           subtitle={`${overlayRelease.basic_information.artists[0]?.name} — ${overlayRelease.basic_information.title}`}
@@ -128,7 +129,7 @@ export default function PersonaClient() {
           onClose={() => setOverlayRelease(null)}
         />
       )}
-      <main className="pt-24 pb-32 px-6 max-w-5xl mx-auto space-y-16">
+      <main className="pt-28 pb-32 px-6 max-w-5xl mx-auto space-y-16">
 
         {/* Loading skeleton — nav stays visible, only content area spins */}
         {hasFailed && (
@@ -165,7 +166,7 @@ export default function PersonaClient() {
                 </div>
                 {persona!.cached && (
                   <div className="hidden md:flex flex-col items-end text-right">
-                    <div className="px-3 py-1 bg-surface-container-high border border-outline-variant/10 rounded-xs">
+                    <div className="px-3 py-1 bg-surface-container-high rounded-xs">
                       <span className="font-label font-bold text-[10px] uppercase tracking-widest text-on-surface-variant/60">Profile Cached</span>
                     </div>
                     <p className="text-[10px] font-body italic text-on-surface-variant/40 mt-1">Generated {timeSinceGen}m ago</p>
@@ -180,7 +181,7 @@ export default function PersonaClient() {
                 className={`flex items-center gap-6 ${persona!.signatureRecordId ? 'cursor-pointer group/sig' : ''}`}
                 onClick={() => openRelease(persona!.signatureRecordId)}
               >
-                <div className="relative shrink-0 w-20 h-20 rounded-xs overflow-hidden shadow-xl shadow-black/40 ring-1 ring-white/5 transition-transform duration-300 group-hover/sig:scale-105">
+                <div className="relative shrink-0 w-20 h-20 rounded-xs overflow-hidden shadow-xl shadow-black/40 transition-transform duration-300 group-hover/sig:scale-105">
                   {persona!.signatureCover ? (
                     <Image
                       src={persona!.signatureCover}
@@ -229,7 +230,7 @@ export default function PersonaClient() {
             </section>
 
             {/* AI Narrative */}
-            <section className="bg-surface-container-high p-8 md:p-16 relative overflow-hidden rounded-xs group border border-outline-variant/5">
+            <section className="bg-surface-container-high p-8 md:p-16 relative overflow-hidden rounded-xs group">
               <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-all duration-700">
                 <span className="material-symbols-outlined text-9xl scale-125" style={{ fontVariationSettings: "'FILL' 1" }}>graphic_eq</span>
               </div>
@@ -253,7 +254,7 @@ export default function PersonaClient() {
                         }
                       }}
                       disabled={!!persona!.cached && timeSinceGen < 60}
-                      className="border border-outline-variant/30 text-on-surface px-8 py-4 font-label font-bold uppercase text-[10px] tracking-[0.2em] rounded-xs hover:bg-surface-bright transition-all disabled:opacity-30 disabled:cursor-not-allowed group relative"
+                      className="bg-surface-container-highest text-on-surface px-8 py-4 font-label font-bold uppercase text-[10px] tracking-[0.2em] rounded-xs hover:bg-surface-bright transition-all disabled:opacity-30 disabled:cursor-not-allowed group relative"
                     >
                       <span className="group-disabled:opacity-40">REFRESH ANALYSIS</span>
                       {persona!.cached && timeSinceGen < 60 && (
@@ -271,9 +272,9 @@ export default function PersonaClient() {
             <section className="space-y-12">
               <div className="space-y-4">
                 <h3 className="font-headline font-black text-4xl uppercase tracking-tighter">Persona Sub-Strata</h3>
-                <div className="h-px w-24 bg-outline-variant/30" />
+                <div className="h-1 w-24 bg-surface-container-highest" />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-1 ring-1 ring-outline-variant/10 rounded-xs overflow-hidden">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-1 rounded-xs overflow-hidden">
                 {persona!.microScenes.map((scene, idx) => (
                   <div
                     key={scene.id}
@@ -309,7 +310,7 @@ export default function PersonaClient() {
                         {scene.tags.map(tag => (
                           <span
                             key={tag}
-                            className="px-3 py-1.5 bg-surface-container-highest/50 text-[9px] font-label font-bold uppercase tracking-widest text-on-surface-variant/60 border border-outline-variant/10"
+                            className="px-3 py-1.5 bg-surface-container-highest/50 text-[9px] font-label font-bold uppercase tracking-widest text-on-surface-variant/60"
                           >
                             {tag}
                           </span>
@@ -318,7 +319,7 @@ export default function PersonaClient() {
                       {scene.signatureCover && (
                         <button
                           onClick={() => openRelease(scene.signatureRecordId)}
-                          className="shrink-0 relative w-10 h-10 rounded-xs overflow-hidden opacity-50 hover:opacity-100 transition-all duration-300 ring-1 ring-white/10 hover:ring-white/30 hover:scale-110 focus:outline-hidden"
+                          className="shrink-0 relative w-10 h-10 rounded-xs overflow-hidden opacity-50 hover:opacity-100 transition-all duration-300 hover:scale-110"
                           title={scene.signatureRecord ? `${scene.signatureRecord.artist} — ${scene.signatureRecord.title}` : undefined}
                         >
                           <Image src={scene.signatureCover} alt={scene.signatureRecord?.title ?? ''} fill className="object-cover" />

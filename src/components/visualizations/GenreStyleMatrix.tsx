@@ -85,7 +85,7 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
                 <div 
                   key={style.name}
                   onClick={isClickable ? () => setSelectedStyle(style) : undefined}
-                  className={`relative overflow-hidden bg-surface-container-low p-5 rounded-2xl border border-white/5 transition-all duration-300 group ${isClickable ? 'cursor-pointer hover:border-[#FF4F00]/30 active:scale-95' : ''}`}
+                  className={`relative overflow-hidden bg-surface-container-high p-5 rounded-xl transition-all duration-300 group ${isClickable ? 'cursor-pointer hover:bg-surface-bright active:scale-95' : ''}`}
                 >
                   <div className="absolute top-0 right-0 w-16 h-16 bg-linear-to-bl from-white/5 to-transparent -mr-8 -mt-8 rounded-full"></div>
                   
@@ -94,7 +94,7 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
                   
                   <div className="relative z-10 mt-3 flex items-center justify-between">
                     <span className="text-[10px] text-on-surface-variant italic font-body">{style.count} items</span>
-                    <div className="h-0.5 bg-surface-container-high rounded-full w-10 overflow-hidden">
+                    <div className="h-0.5 bg-surface-container-lowest rounded-full w-10 overflow-hidden">
                       <div 
                          className="h-full bg-[#FF4F00] transition-all duration-1000 delay-300" 
                          style={{ width: `${(style.count / selectedGenre.count) * 100}%` }}
@@ -272,7 +272,7 @@ export function GenreStyleMatrix({ data, recordCount }: { data: GenreStyleData[]
       </div>
 
       {/* Legend Overlay - Responsive Layout */}
-      <div className="relative lg:absolute mt-8 lg:mt-0 lg:-bottom-10 lg:-right-8 bg-[#1A1A1A]/80 p-5 rounded-3xl border border-white/10 backdrop-blur-2xl shadow-2xl z-40 w-[90%] lg:w-auto">
+      <div className="relative lg:absolute mt-8 lg:mt-0 lg:-bottom-10 lg:-right-8 bg-surface-container-high/80 p-5 rounded-xl backdrop-blur-[20px] shadow-[0_20px_40px_rgba(0,0,0,0.4)] z-40 w-[90%] lg:w-auto">
         <div className="flex flex-col gap-2.5">
           <div className="mb-1">
             <span className="font-label font-black uppercase text-[8px] tracking-[0.3em] text-[#FF4F00]">CORE COLLECTION</span>

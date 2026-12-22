@@ -61,7 +61,7 @@ export function ArtistClient() {
   const listArtists = artistData.slice(5, 15);
 
   return (
-    <div className="pt-24 pb-32 px-6 max-w-(--breakpoint-xl) mx-auto">
+    <div className="pt-28 pb-32 px-6 max-w-(--breakpoint-xl) mx-auto">
       {/* Hero Section */}
       <ArtistHero artist={mvp} onClick={handleArtistClick} />
 
@@ -101,7 +101,7 @@ export function ArtistClient() {
           Deep Stack
         </h2>
         
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {listArtists.map((artist, index) => (
             <ArtistRankingRow 
               key={artist.id} 
@@ -114,7 +114,7 @@ export function ArtistClient() {
       </div>
 
       {/* Technical Metadata Footer */}
-      <footer className="mt-20 py-12 border-t-4 border-surface-container-highest animate-in fade-in duration-1000 delay-500">
+      <footer className="mt-20 p-6 md:p-12 rounded-xl bg-surface-container-low animate-in fade-in duration-1000 delay-500">
         <div className="flex justify-between items-start">
           <div className="space-y-1">
             <div className="font-headline text-[10px] font-black uppercase tracking-[0.3em] text-primary">COLLECTION STATS</div>

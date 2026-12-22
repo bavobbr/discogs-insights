@@ -47,7 +47,7 @@ export function DashboardClient() {
   }, [releases]);
 
   return (
-    <main className="pt-24 px-6 max-w-6xl mx-auto pb-32">
+    <main className="pt-28 px-6 max-w-6xl mx-auto pb-32">
       {/* Dashboard Header / Crate Digger Stats */}
       <section className="mb-16">
         <div className="flex justify-between items-start mb-2">

@@ -11,21 +11,18 @@ const STAT_INFO = {
     label: 'Dominant Genre',
     unit: 'records',
     color: 'text-secondary',
-    borderHover: 'hover:border-secondary/20',
     description: 'The genres with the most records in your collection, ranked by total count.',
   },
   risingRhythms: {
     label: 'Rising Rhythm',
     unit: 'added recently',
     color: 'text-tertiary',
-    borderHover: 'hover:border-tertiary/20',
     description: 'Genres you\'ve been collecting most actively in the past year.',
   },
   signatureStyles: {
     label: 'Signature Style',
     unit: 'records',
     color: 'text-primary',
-    borderHover: 'hover:border-primary/20',
     description: 'The specific styles and subgenres that appear most across your collection — the sonic DNA of your crates.',
   },
 } as const;
@@ -36,13 +33,13 @@ function InfoTooltip({ text }: { text: string }) {
   return (
     <div className="relative group/tooltip">
       <button
-        className="w-5 h-5 rounded-full border border-white/20 flex items-center justify-center text-on-surface/40 hover:text-on-surface hover:border-white/40 transition-colors"
+        className="w-5 h-5 rounded-xs flex items-center justify-center text-on-surface/40 hover:text-on-surface transition-colors"
         aria-label="More info"
         onClick={e => e.stopPropagation()}
       >
         <span className="material-symbols-outlined text-[12px]">info</span>
       </button>
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface-container-highest border border-white/10 rounded-xl p-3 shadow-2xl pointer-events-none opacity-0 group-hover/tooltip:opacity-100 transition-opacity duration-200 z-50">
+      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-surface-container-highest rounded-xl p-3 shadow-[0_20px_40px_rgba(0,0,0,0.4)] pointer-events-none opacity-0 group-hover/tooltip:opacity-100 transition-opacity duration-200 z-50">
         <p className="font-body text-xs text-on-surface/70 leading-relaxed">{text}</p>
         <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-surface-container-highest"></div>
       </div>
@@ -74,7 +71,7 @@ function StatSection({
         <InfoTooltip text={info.description} />
       </div>
 
-      <div className="divide-y divide-white/5">
+      <div className="space-y-1">
         {visible.map((item, i) => (
           <button
             key={item.name}
@@ -137,7 +134,7 @@ export function GenreClient() {
   };
 
   return (
-    <main className="pt-24 pb-32 px-4 md:px-12 min-h-screen max-w-6xl mx-auto">
+    <main className="pt-28 pb-32 px-4 md:px-12 min-h-screen max-w-6xl mx-auto">
 
       {/* Header Section */}
       <section className="mb-12">
@@ -157,7 +154,7 @@ export function GenreClient() {
 
         {/* Genre Style Matrix Section (Primary) */}
         <section className="lg:col-span-7 mb-20 lg:mb-0">
-          <div className="p-4 lg:p-8 bg-surface-container-low/20 rounded-3xl border border-[#E5E2E1]/5 backdrop-blur-xl">
+          <div className="p-4 lg:p-8 bg-surface-container-low rounded-xl">
             <GenreStyleMatrix data={genreData} recordCount={releases.length} />
           </div>
         </section>
@@ -166,9 +163,9 @@ export function GenreClient() {
         {topVibrations && (
           <section className="lg:col-span-5 space-y-8">
             <div className="flex items-center gap-4 mb-8">
-              <div className="h-px grow bg-surface-container-high"></div>
+              <div className="h-px grow bg-linear-to-r from-transparent to-on-surface/15"></div>
               <h3 className="font-headline font-bold uppercase text-xs tracking-[0.3em] text-on-surface-variant shrink-0">Analytics</h3>
-              <div className="h-px grow bg-surface-container-high"></div>
+              <div className="h-px grow bg-linear-to-l from-transparent to-on-surface/15"></div>
             </div>
 
             <StatSection statKey="topGenres" items={topVibrations.topGenres} onSelect={handleSelect} />
@@ -176,7 +173,7 @@ export function GenreClient() {
             <StatSection statKey="signatureStyles" items={topVibrations.signatureStyles} onSelect={handleSelect} />
 
             {/* Data Note */}
-            <div className="mt-4 p-6 rounded-2xl bg-surface-container-lowest/50 border border-[#E5E2E1]/5">
+            <div className="mt-4 p-6 rounded-xl bg-surface-container-lowest">
               <p className="font-body italic text-sm text-on-surface-variant leading-relaxed">
                 Analytics are derived from your real-time Discogs library data, reflecting the core DNA of your musical exploration.
               </p>

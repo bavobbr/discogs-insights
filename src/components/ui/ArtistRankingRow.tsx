@@ -19,7 +19,7 @@ export function ArtistRankingRow({ artist, rank, onClick }: ArtistRankingRowProp
   return (
     <div 
       onClick={() => onClick(artist)}
-      className="group flex items-center justify-between py-6 border-b border-surface-container-high last:border-0 cursor-pointer active:scale-[0.98] transition-all"
+      className="group flex items-center justify-between p-6 rounded-xl bg-surface-container-low hover:bg-surface-container-high cursor-pointer active:scale-[0.98] transition-all"
     >
       <div className="flex items-center gap-8">
         <span className="font-headline font-black text-5xl md:text-6xl text-stroke opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all duration-500">

@@ -37,7 +37,7 @@ export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
             </div>
           )}
           {/* Subtle Inner Glow */}
-          <div className="absolute inset-0 ring-inset ring-1 ring-white/10 pointer-events-none" />
+          <div className="absolute inset-0 bg-linear-to-t from-surface/40 to-transparent pointer-events-none" />
         </div>
 
         <div className="col-span-5 md:col-span-4 bg-primary-container flex flex-col justify-end p-6 md:p-10 shadow-xl z-10 -mt-12 md:mt-0 relative">
@@ -55,7 +55,7 @@ export function ArtistHero({ artist, onClick }: ArtistHeroProps) {
         </div>
 
         {/* Floating Turntable Pin (Decorative Element from Design) */}
-        <div className="absolute -bottom-6 right-12 transform rotate-12 bg-[#131313] p-2 shadow-2xl border border-white/5 hidden md:block">
+        <div className="absolute -bottom-6 right-12 transform rotate-12 bg-surface-container-high p-2 shadow-[0_20px_40px_rgba(0,0,0,0.4)] hidden md:block">
           <div className="w-24 h-24 bg-surface-container-lowest rounded-full flex items-center justify-center border-4 border-surface-container-high">
             <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shadow-inner">
               <div className="w-1.5 h-1.5 rounded-full bg-on-primary-container"></div>

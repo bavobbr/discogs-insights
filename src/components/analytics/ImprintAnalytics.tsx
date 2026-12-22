@@ -52,7 +52,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
   }, [releases, vaultMetadata]);
 
   return (
-    <section className="py-24 border-t border-white/5 relative overflow-hidden bg-black/20">
+    <section className="py-24 relative overflow-hidden bg-black/20">
       {/* Background Atmosphere */}
       <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.03)_0%,transparent_50%)] pointer-events-none" />
       
@@ -65,11 +65,11 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
             </p>
           </div>
           <div className="flex gap-4">
-             <div className="px-5 py-3 bg-white/5 border border-white/10 rounded-xl backdrop-blur-md">
+             <div className="px-5 py-3 bg-surface-container-high rounded-xl">
                 <p className="text-[9px] font-black uppercase tracking-[0.2em] text-on-surface-variant/40 mb-1">TOTAL ENTITIES</p>
                 <p className="text-2xl font-headline font-black text-white italic">{data.uniqueLabelsCount}</p>
              </div>
-             <div className="px-5 py-3 bg-secondary/5 border border-secondary/10 rounded-xl backdrop-blur-md">
+             <div className="px-5 py-3 bg-secondary/10 rounded-xl">
                 <p className="text-[9px] font-black uppercase tracking-[0.2em] text-secondary/40 mb-1">IMPORT RATIO</p>
                 <p className="text-2xl font-headline font-black text-secondary italic">
                   {data.importRatio}%
@@ -82,7 +82,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
         <div className="mb-24">
           <div className="flex items-center gap-4 mb-8">
             <span className="font-headline font-bold text-[10px] uppercase tracking-[0.3em] text-secondary">Manufacturing Origins</span>
-            <div className="h-px flex-1 bg-white/5" />
+            <div className="h-px flex-1 bg-linear-to-r from-on-surface/15 to-transparent" />
           </div>
           
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
@@ -107,7 +107,7 @@ export function ImprintAnalytics({ releases, vaultMetadata }: ImprintAnalyticsPr
         <div>
           <div className="flex items-center gap-4 mb-10">
             <span className="font-headline font-bold text-[10px] uppercase tracking-[0.3em] text-primary">Label Constellation</span>
-            <div className="h-px flex-1 bg-white/5" />
+            <div className="h-px flex-1 bg-linear-to-r from-on-surface/15 to-transparent" />
           </div>
           
           <div className="flex flex-wrap gap-x-12 gap-y-6 justify-center">

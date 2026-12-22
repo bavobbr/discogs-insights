@@ -121,18 +121,18 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
             <p className="font-headline font-bold uppercase text-[10px] text-on-surface-variant/60 tracking-widest mb-3">GENRES & STYLES</p>
             <div className="flex flex-wrap gap-2">
               {release.genres.map(g => (
-                <span key={g} className="px-3 py-1 bg-primary/10 border border-primary/20 text-primary font-headline font-bold text-[10px] uppercase tracking-widest rounded-full">
+                <span key={g} className="px-3 py-1 bg-primary/15 text-primary font-headline font-bold text-[10px] uppercase tracking-widest rounded-xs">
                   {g}
                 </span>
               ))}
               {release.styles.slice(0, 4).map(s => (
-                <span key={s} className="px-3 py-1 bg-surface-container-high text-on-surface-variant font-body italic text-[10px] rounded-full">
+                <span key={s} className="px-3 py-1 bg-surface-container-high text-on-surface-variant font-body italic text-[10px] rounded-xs">
                   {s}
                 </span>
               ))}
             </div>
           </div>
-          <div className="mb-10 p-4 rounded-xl bg-surface-container-low/40 border border-white/5 backdrop-blur-xs">
+          <div className="mb-10 p-4 rounded-xl bg-surface-container-low">
             <p className="font-headline font-bold uppercase text-[10px] text-primary/60 tracking-widest mb-4">MARKET INSIGHTS (SUGGESTED)</p>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col">
@@ -170,7 +170,7 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
             </a>
             <button 
               onClick={onClose}
-              className="px-8 py-4 border border-surface-container-highest text-on-surface-variant font-headline font-bold uppercase text-xs tracking-widest rounded-xs hover:bg-surface-container-high transition-all active:scale-[0.98]"
+              className="px-8 py-4 bg-surface-container-high text-on-surface-variant font-headline font-bold uppercase text-xs tracking-widest rounded-xs hover:bg-surface-bright transition-all active:scale-[0.98]"
             >
               CLOSE
             </button>
