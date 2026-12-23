@@ -9,8 +9,8 @@ const HOUR = 60 * 60 * 1000;
 
 export const MAX_AGE = {
   collection: 6 * HOUR,
-  collectionValue: 6 * HOUR,
-  releaseDetails: 6 * HOUR, // prices, want/have counts
+  releaseDetails: 6 * HOUR, // cheapest copy for sale, want/have counts
+  price: 6 * HOUR, // what it is worth
   accountCurrency: 6 * HOUR,
   masterYear: 30 * 24 * HOUR,
 } as const;

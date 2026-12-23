@@ -6,7 +6,7 @@
  * reads count as a miss and writes are skipped. Without KV (local dev) nothing is cached.
  */
 
-import type { CollectionResponse, CollectionValue, ReleaseDetails } from './discogs';
+import type { CollectionResponse, PriceSuggestion, ReleaseDetails } from './discogs';
 import { MAX_AGE, isFresh } from './cachePolicy';
 import { kv } from './kv';
 
@@ -52,14 +52,6 @@ export async function writeCollectionPage(username: string, page: number, genera
   await write(collectionKey(username, page, generation), data, generation + MAX_AGE.collection - Date.now());
 }
 
-export async function readCollectionValue(username: string): Promise<CollectionValue | null> {
-  return read<CollectionValue>(`collection-value:${username}`);
-}
-
-export async function writeCollectionValue(username: string, value: CollectionValue): Promise<void> {
-  await write(`collection-value:${username}`, value, MAX_AGE.collectionValue);
-}
-
 export const readAccountCurrency = (username: string) => read<string>(`currency:${username}`);
 
 export const writeAccountCurrency = (username: string, currency: string) =>
@@ -81,6 +73,17 @@ export async function writeReleaseDetails(details: ReleaseDetails): Promise<void
   if (!details.currency) return;
   await write(`release:${details.currency}:${details.id}`, details, MAX_AGE.releaseDetails);
 }
+
+// ─── Prices: what a release is worth ──────────────────────────────────────────
+
+export async function readPriceSuggestions(ids: number[]): Promise<Record<number, PriceSuggestion>> {
+  const found = await readMany<PriceSuggestion>(ids.map(id => `price:${id}`));
+  return Object.fromEntries(
+    found.flatMap((price, i) => (price && isFresh(price.fetchedAt, MAX_AGE.price) ? [[ids[i], price]] : []))
+  );
+}
+
+export const writePriceSuggestion = (price: PriceSuggestion) => write(`price:${price.id}`, price, MAX_AGE.price);
 
 // ─── Master years: original release year ──────────────────────────────────────
 

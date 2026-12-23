@@ -4,32 +4,30 @@ import React from 'react';
 import Image from 'next/image';
 import { Dialog } from './Dialog';
 import { LightweightRelease } from './RecentGrid';
-import { PriceSuggestions } from '@/lib/discogs';
+import { PriceSuggestion } from '@/lib/discogs';
+import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
 import { formatPrice } from '@/lib/format';
 
 export function RecordOverlay({ release, onClose }: { release: LightweightRelease, onClose: () => void }) {
-  const [suggestions, setSuggestions] = React.useState<PriceSuggestions | null>(null);
-  const [loadingSuggestions, setLoadingSuggestions] = React.useState(false);
+  const { vaultPrices, vaultMetadata } = useDiscogsSync();
+  const id = release.releaseId ?? release.id;
+  // The vault scan may have found the price already. Otherwise look it up now.
+  const scanned = vaultPrices[id];
+  const isScanned = !!scanned;
+  const [lookup, setLookup] = React.useState<{ id: number; price: PriceSuggestion | null } | null>(null);
+  const found = lookup?.id === id ? lookup : null;
+  const price = scanned ?? found?.price;
+  const isLoadingPrice = !scanned && !found;
+  const details = vaultMetadata[id];
 
   React.useEffect(() => {
-    // Fetch price suggestions in parallel
-    if (release?.releaseId) {
-      setLoadingSuggestions(true);
-      enqueueDiscogsRequest(() => fetch(`/api/discogs/price-suggestions/${release.releaseId}`))
-        .then(res => res.json())
-        .then(data => {
-          setSuggestions(data);
-          setLoadingSuggestions(false);
-        })
-        .catch(err => {
-          console.error("Failed to fetch suggestions:", err);
-          setLoadingSuggestions(false);
-        });
-    }
-  }, [release?.releaseId]);
-
-  if (!release) return null;
+    if (isScanned) return;
+    enqueueDiscogsRequest(() => fetch(`/api/discogs/price/${id}`))
+      .then(res => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then(price => setLookup({ id, price }));
+  }, [id, isScanned]);
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return 'N/A';
@@ -132,25 +130,28 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col">
                 <span className="font-headline font-bold text-[8px] text-on-surface-variant/40 tracking-widest uppercase mb-1">Mint (M)</span>
-                {loadingSuggestions ? (
+                {isLoadingPrice ? (
                   <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
                 ) : (
                   <span className="font-headline font-black text-xl text-primary">
-                    {suggestions?.["Mint (M)"] ? formatPrice(suggestions["Mint (M)"].value, suggestions["Mint (M)"].currency) : 'N/A'}
+                    {price?.mint ? formatPrice(price.mint, price.currency) : 'N/A'}
                   </span>
                 )}
               </div>
               <div className="flex flex-col">
                 <span className="font-headline font-bold text-[8px] text-on-surface-variant/40 tracking-widest uppercase mb-1">Near Mint (NM)</span>
-                {loadingSuggestions ? (
+                {isLoadingPrice ? (
                   <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
                 ) : (
                   <span className="font-headline font-black text-xl text-secondary">
-                    {suggestions?.["Near Mint (NM or M-)"] ? formatPrice(suggestions["Near Mint (NM or M-)"].value, suggestions["Near Mint (NM or M-)"].currency) : 'N/A'}
+                    {price?.nearMint ? formatPrice(price.nearMint, price.currency) : 'N/A'}
                   </span>
                 )}
               </div>
             </div>
+            {details?.lowest_price && (
+              <p className="mt-4 font-body italic text-base text-on-surface-variant">For sale from {formatPrice(details.lowest_price, details.currency)}</p>
+            )}
           </div>
 
           <div className="mt-auto flex flex-col sm:flex-row gap-4">

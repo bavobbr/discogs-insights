@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { prices } from './collection.mjs';
 
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -17,7 +18,12 @@ async function isolate(page: Page) {
   await page.route('**/_next/image?*', (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
 }
 
-export const test = base.extend<{ username: string | null }>({
+export const test = base.extend<{ username: string | null; scanPrices: boolean }>({
+  /**
+   * Prices are looked up with the site's own token, so all tests share one rate limit for them.
+   * That is why the browser gets them at once, unless a test is about the lookup itself.
+   */
+  scanPrices: [false, { option: true }],
   /**
    * Each test signs in as its own user. The server rate limit is per user, so tests can run in parallel.
    * Set to null for guest mode: all guests share one limit, so keep that to a single test.
@@ -25,12 +31,13 @@ export const test = base.extend<{ username: string | null }>({
   username: async ({}, use, info) => {
     await use(`tester-${info.testId}-${info.retry}`);
   },
-  page: async ({ page, context, username, baseURL }, use) => {
+  page: async ({ page, context, username, scanPrices, baseURL }, use) => {
     if (username) {
       const session = JSON.stringify({ token: 'mock-token', secret: 'mock-secret', username });
       await context.addCookies([{ name: 'discogs_session', value: encodeURIComponent(session), url: baseURL!, httpOnly: true }]);
     }
     await isolate(page);
+    if (!scanPrices) await page.route('**/api/discogs/cached?type=price*', (route) => route.fulfill({ json: prices() }));
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await use(page);

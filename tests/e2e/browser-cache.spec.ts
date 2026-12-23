@@ -8,9 +8,10 @@ const HOUR = 60 * 60 * 1000;
 
 const cards = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Album art' });
 
+/** Collects requests. Not those our own server refused for coming too soon after the last one: they are repeated. */
 function record(page: Page, part: string) {
   const urls: string[] = [];
-  page.on('request', (r) => { if (r.url().includes(part)) urls.push(r.url().split('/api/discogs/')[1]); });
+  page.on('response', (r) => { if (r.url().includes(part) && r.status() !== 429) urls.push(r.url().split('/api/discogs/')[1]); });
   return urls;
 }
 
@@ -31,6 +32,7 @@ const age = (page: Page, ms: number) => page.evaluate((ms) => {
 
 async function edit(route: Route, change: (body: { releases: { id: number; instance_id: number }[]; pagination: { items: number } }) => void) {
   const response = await route.fetch();
+  if (response.status() === 429) return route.fulfill({ response }); // too soon after the last one: it is asked again
   const body = await response.json();
   change(body);
   await route.fulfill({ response, json: body });

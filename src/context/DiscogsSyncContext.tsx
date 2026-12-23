@@ -1,14 +1,19 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
-import type { CollectionResponse, CollectionValue, DiscogsRelease, ReleaseDetails } from '@/lib/discogs';
+import type { CollectionResponse, DiscogsRelease, PriceSuggestion, ReleaseDetails } from '@/lib/discogs';
 import type { MasterYear } from '@/lib/discogsCache';
 import {
   EMPTY_COLLECTION, StoredCollection, StoredYear, clearCollection, clearReleaseDetails, loadCollection, loadMasterYears,
-  loadReleaseDetails, loadUser, saveCollection, saveMasterYears, saveReleaseDetails, saveUser,
+  loadPrices, loadReleaseDetails, loadUser, saveCollection, saveMasterYears, savePrices, saveReleaseDetails, saveUser,
 } from '@/lib/browserCache';
 import { BULK_LIMIT, COLLECTION_PAGE_SIZE, MAX_AGE, isFresh } from '@/lib/cachePolicy';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
+
+interface Viewer {
+  username: string;
+  isLoggedIn: boolean;
+}
 
 interface DiscogsSyncContextType {
   releases: DiscogsRelease[];
@@ -17,6 +22,7 @@ interface DiscogsSyncContextType {
   totalItems: number;
   syncedCount: number;
   vaultMetadata: Record<number, ReleaseDetails>;
+  vaultPrices: Record<number, PriceSuggestion>;
   isSyncingVault: boolean;
   vaultScannedCount: number;
   vaultTotalCount: number;
@@ -24,9 +30,9 @@ interface DiscogsSyncContextType {
   isSyncingMasters: boolean;
   masterSyncedCount: number;
   masterTotalCount: number;
-  user: { username: string } | null;
+  /** Whose collection this is. Null for the demo. Not logged in: found by username, because it is public. */
+  user: Viewer | null;
   isAuthReady: boolean;
-  collectionValue: CollectionValue | null;
   /** Brings the collection up to date, once per visit. With force: download all of it again now. */
   startSync: (options?: { force?: boolean }) => void;
   syncVaultData: (candidateIds: number[]) => Promise<void>;
@@ -44,6 +50,11 @@ async function fetchFromDiscogs(url: string): Promise<Response> {
     // The server has ended the login. Load the page again to continue as a guest, with a message.
     window.location.replace('/?auth=expired');
     throw new Error('Discogs login is no longer valid');
+  }
+  if (res.status === 403) {
+    // Shown by username, but the collection was made private since
+    window.location.replace('/?auth=private');
+    throw new Error('Collection is no longer public');
   }
   return res;
 }
@@ -92,8 +103,10 @@ function mergeNewest(known: DiscogsRelease[], first: CollectionResponse): Discog
   return isExplained ? [...first.releases, ...expected.slice(first.releases.length)] : null;
 }
 
+type DetailType = 'master' | 'release' | 'price';
+
 /** Everything the server already has, in bulk. Missing or failed lookups are simply not in the result. */
-async function fetchCached<T>(type: 'master' | 'release', ids: number[]): Promise<Record<number, T>> {
+async function fetchCached<T>(type: DetailType, ids: number[]): Promise<Record<number, T>> {
   const chunks = Array.from({ length: Math.ceil(ids.length / BULK_LIMIT) }, (_, i) => ids.slice(i * BULK_LIMIT, (i + 1) * BULK_LIMIT));
   const results = await Promise.all(chunks.map(chunk =>
     fetch(`/api/discogs/cached?type=${type}&ids=${chunk}`).then(res => (res.ok ? res.json() : {})).catch(() => ({}))
@@ -102,10 +115,10 @@ async function fetchCached<T>(type: 'master' | 'release', ids: number[]): Promis
 }
 
 /**
- * Gets details for many masters or releases: first from the server cache, then the rest one by one
+ * Gets details for many masters, releases or prices: first from the server cache, then the rest one by one
  * from Discogs. Reports results in batches; ids that failed are counted but not in the results.
  */
-async function fetchDetails<T>(type: 'master' | 'release', ids: number[], onBatch: (found: Record<number, T>, count: number) => void) {
+async function fetchDetails<T>(type: DetailType, ids: number[], onBatch: (found: Record<number, T>, count: number) => void) {
   const cached = await fetchCached<T>(type, ids);
   onBatch(cached, Object.keys(cached).length);
 
@@ -133,20 +146,21 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
   const [downloadedCount, setDownloadedCount] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
   const [vaultMetadata, setVaultMetadata] = useState<Record<number, ReleaseDetails>>({});
+  const [vaultPrices, setVaultPrices] = useState<Record<number, PriceSuggestion>>({});
   const [isSyncingVault, setIsSyncingVault] = useState(false);
-  const [vaultScannedCount, setVaultScannedCount] = useState(0);
+  const [vaultLookupCount, setVaultLookupCount] = useState(0); // two for each record
   const [vaultTotalCount, setVaultTotalCount] = useState(0);
   const [storedYears, setStoredYears] = useState<Record<number, StoredYear>>({});
   const [isSyncingMasters, setIsSyncingMasters] = useState(false);
   const [masterSyncedCount, setMasterSyncedCount] = useState(0);
   const [masterTotalCount, setMasterTotalCount] = useState(0);
-  const [user, setUser] = useState<{ username: string } | null>(null);
+  const [user, setUser] = useState<Viewer | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
-  const [collectionValue, setCollectionValue] = useState<CollectionValue | null>(null);
 
   // Current data for the sync loops, which outlive the render they were started in
   const collectionRef = useRef<StoredCollection>(EMPTY_COLLECTION);
   const vaultMetadataRef = useRef<Record<number, ReleaseDetails>>({});
+  const vaultPricesRef = useRef<Record<number, PriceSuggestion>>({});
   const storedYearsRef = useRef<Record<number, StoredYear>>({});
 
   const isInitialized = useRef(false);
@@ -161,14 +175,6 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
     saveCollection(collection);
   }, []);
 
-  // Works with both OAuth and the guest token. Runs in the background.
-  const loadCollectionValue = useCallback(() => {
-    fetchFromDiscogs('/api/discogs/collection-value')
-      .then(res => (res.ok ? res.json() : null))
-      .then(value => { if (value) setCollectionValue(value); })
-      .catch(() => {});
-  }, []);
-
   // Restore what we know, then find out whose collection to show
   React.useEffect(() => {
     if (isInitialized.current) return;
@@ -178,30 +184,33 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
     setReleases(collectionRef.current.releases);
     vaultMetadataRef.current = loadReleaseDetails();
     setVaultMetadata(vaultMetadataRef.current);
+    vaultPricesRef.current = loadPrices();
+    setVaultPrices(vaultPricesRef.current);
     storedYearsRef.current = loadMasterYears();
     setStoredYears(storedYearsRef.current);
 
     fetch('/api/auth/me')
       .then(res => res.json())
       .then(data => {
-        const username: string | null = data.authenticated ? data.username : null;
+        const viewer: Viewer | null = data.username ? { username: data.username, isLoggedIn: data.authenticated } : null;
+        // The same person with and without a login gets prices in different currencies
+        const owner = viewer && (viewer.isLoggedIn ? viewer.username : `public:${viewer.username}`);
 
         // Logged in, logged out, or another account: the stored collection is not theirs, nor the currency of the prices
-        if (loadUser() !== username) {
+        if (loadUser() !== owner) {
           collectionRef.current = EMPTY_COLLECTION;
           setReleases([]);
           clearCollection();
           vaultMetadataRef.current = {};
           setVaultMetadata({});
           clearReleaseDetails();
-          saveUser(username);
+          saveUser(owner);
         }
 
-        setUser(username ? { username } : null);
-        loadCollectionValue();
+        setUser(viewer);
         setIsAuthReady(true);
       });
-  }, [loadCollectionValue]);
+  }, []);
 
   // Derived values — no extra setState, no cascading re-renders
   const syncedCount = isSyncing ? downloadedCount : releases.length;
@@ -256,7 +265,6 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
     try {
       if (!isKnown) beginDownload();
-      if (force) loadCollectionValue();
 
       let first = await fetchCollectionPage(1, { force });
       if (isOutdated()) return;
@@ -291,29 +299,37 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
     } finally {
       if (!isOutdated()) setIsSyncing(false);
     }
-  }, [loadCollectionValue, startMasterEnrichment, updateCollection]);
+  }, [startMasterEnrichment, updateCollection]);
 
   const syncVaultData = useCallback(async (candidateIds: number[]) => {
     if (vaultSyncInProgress.current) return;
 
-    const missing = candidateIds.filter(id => !vaultMetadataRef.current[id]);
+    const withoutDetails = candidateIds.filter(id => !vaultMetadataRef.current[id]);
+    const withoutPrice = candidateIds.filter(id => !vaultPricesRef.current[id]);
     vaultSyncInProgress.current = true;
     setIsSyncingVault(true);
-    setVaultScannedCount(candidateIds.length - missing.length);
+    setVaultLookupCount(2 * candidateIds.length - withoutDetails.length - withoutPrice.length);
     setVaultTotalCount(candidateIds.length);
-    try {
-      await fetchDetails<ReleaseDetails>('release', missing, (found, count) => {
+    // Side by side: the queue takes turns, so prices and the other details come in together
+    const results = await Promise.allSettled([
+      fetchDetails<ReleaseDetails>('release', withoutDetails, (found, count) => {
         vaultMetadataRef.current = { ...vaultMetadataRef.current, ...found };
         setVaultMetadata(vaultMetadataRef.current);
         saveReleaseDetails(vaultMetadataRef.current);
-        setVaultScannedCount(prev => prev + count);
-      });
-    } catch (error) {
-      console.error('Vault sync error:', error);
-    } finally {
-      setIsSyncingVault(false);
-      vaultSyncInProgress.current = false;
+        setVaultLookupCount(prev => prev + count);
+      }),
+      fetchDetails<PriceSuggestion>('price', withoutPrice, (found, count) => {
+        vaultPricesRef.current = { ...vaultPricesRef.current, ...found };
+        setVaultPrices(vaultPricesRef.current);
+        savePrices(vaultPricesRef.current);
+        setVaultLookupCount(prev => prev + count);
+      }),
+    ]);
+    for (const result of results) {
+      if (result.status === 'rejected') console.error('Vault sync error:', result.reason);
     }
+    setIsSyncingVault(false);
+    vaultSyncInProgress.current = false;
   }, []);
 
   return (
@@ -324,8 +340,9 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
       totalItems,
       syncedCount,
       vaultMetadata,
+      vaultPrices,
       isSyncingVault,
-      vaultScannedCount,
+      vaultScannedCount: Math.floor(vaultLookupCount / 2),
       vaultTotalCount,
       masterYears,
       isSyncingMasters,
@@ -333,7 +350,6 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
       masterTotalCount,
       user,
       isAuthReady,
-      collectionValue,
       startSync,
       syncVaultData,
       logout: () => {

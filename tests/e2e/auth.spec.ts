@@ -33,7 +33,7 @@ test.describe('signed out', () => {
     await skipCollection(page);
     await page.goto('/api/auth/callback?denied=mock-request-token');
     await expect(message(page)).toContainText('Discogs was not connected');
-    await expect(message(page).getByRole('link', { name: 'Connect Discogs' })).toHaveAttribute('href', '/api/auth/login');
+    await expect(message(page).getByRole('link', { name: 'Log in with Discogs' })).toHaveAttribute('href', '/api/auth/login');
     await message(page).getByRole('link', { name: 'Dismiss' }).click();
     await expect(message(page)).toBeHidden();
   });
@@ -56,13 +56,15 @@ test('every visit extends the login', async ({ page, context, baseURL, username 
   expect((await session(page))!.httpOnly).toBe(true);
 });
 
-test('logging out returns to the homepage of this site', async ({ page, baseURL }) => {
+test('logging out returns to the homepage, and tells how to end the access on Discogs too', async ({ page, baseURL }) => {
   await page.goto('/genre');
   await page.getByRole('button', { name: 'Account' }).click();
   await skipCollection(page);
   await page.getByRole('button', { name: /Logout/ }).click();
-  await expect(page).toHaveURL(`${baseURL}/`);
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Connect Discogs' })).toBeVisible();
+  await expect(page).toHaveURL(`${baseURL}/?auth=logged-out`);
+  await expect(message(page)).toContainText('still has access');
+  await expect(message(page).getByRole('link', { name: 'Remove access on Discogs' })).toHaveAttribute('href', 'https://www.discogs.com/settings/applications');
+  await expect(page.getByRole('banner').getByRole('button', { name: 'My records' })).toBeVisible();
   expect(await session(page)).toBeUndefined();
 });
 

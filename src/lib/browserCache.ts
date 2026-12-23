@@ -1,16 +1,17 @@
 /**
  * What the browser remembers between visits (localStorage). See cachePolicy.ts for how long.
  *
- * The collection belongs to one user, and prices are in that user's currency. Master years are the
- * same for everyone, so they survive switching between accounts.
+ * The collection belongs to one user, and the release details are in that user's currency. What
+ * releases are worth and master years are the same for everyone, so they survive switching between accounts.
  */
 
-import type { DiscogsRelease, ReleaseDetails } from './discogs';
+import type { DiscogsRelease, PriceSuggestion, ReleaseDetails } from './discogs';
 import { MAX_AGE, isFresh } from './cachePolicy';
 
 const KEYS = {
   collection: 'vinyl_pulse_releases',
   releaseDetails: 'vinyl_pulse_vault_metadata',
+  prices: 'vinyl_pulse_prices',
   masterYears: 'vinyl_pulse_master_years',
   user: 'vinyl_pulse_user',
 };
@@ -65,6 +66,13 @@ export function loadReleaseDetails(): Record<number, ReleaseDetails> {
 export const clearReleaseDetails = () => localStorage.removeItem(KEYS.releaseDetails);
 
 export const saveReleaseDetails = (details: Record<number, ReleaseDetails>) => save(KEYS.releaseDetails, details);
+
+export function loadPrices(): Record<number, PriceSuggestion> {
+  const stored = (load(KEYS.prices) ?? {}) as Record<number, PriceSuggestion>;
+  return Object.fromEntries(Object.entries(stored).filter(([, price]) => isFresh(price?.fetchedAt, MAX_AGE.price)));
+}
+
+export const savePrices = (prices: Record<number, PriceSuggestion>) => save(KEYS.prices, prices);
 
 export function loadMasterYears(): Record<number, StoredYear> {
   const stored = (load(KEYS.masterYears) ?? {}) as Record<number, StoredYear | number>;

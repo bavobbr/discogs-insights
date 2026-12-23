@@ -57,14 +57,14 @@ test('import ratio only counts records with a known country', async ({ page }) =
   await expect(page.getByText('IMPORT RATIO').locator('xpath=..')).toContainText(`${ratio}%`, { timeout: 40_000 });
 });
 
-test('showing the connect button does not start a Discogs login', async ({ page, context }) => {
+test('showing the login link does not start a Discogs login', async ({ page, context }) => {
   await context.clearCookies();
   // Answer the API here, so this does not share the guest rate limit with the guest mode test
   await page.route('**/api/discogs/**', (route) => route.fulfill({ status: 500, json: {} }));
   const logins: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/auth/login')) logins.push(r.url()); });
   await page.goto('/');
-  await page.getByRole('banner').getByRole('link', { name: 'Connect Discogs' }).hover();
+  await page.getByRole('main').getByRole('link', { name: 'Log in with Discogs' }).hover();
   await page.waitForTimeout(1000);
   expect(logins).toEqual([]);
 });
@@ -87,6 +87,7 @@ test('local visits are not sent to Google Analytics', async ({ page }) => {
 async function editFirstPage(page: Page, edit: (releases: DiscogsRelease[]) => DiscogsRelease[]) {
   await page.route('**/api/discogs/sync?page=1&*', async (route) => {
     const response = await route.fetch();
+    if (response.status() === 429) return route.fulfill({ response }); // too soon after the last one: it is asked again
     const body = await response.json();
     await route.fulfill({ response, json: { ...body, releases: edit(body.releases) } });
   });
@@ -106,6 +107,7 @@ test('two copies of a release both count, but rank once in the vault', async ({ 
   await expect(page.getByText(`/ ${RECORDS.length} Records`)).toBeVisible();
   await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 40_000 });
   await expect(page.getByRole('heading', { name: 'Midnight Cartography', level: 3 })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText('€1,486'); // 1,086, and 400 for the second copy
 });
 
 test('scrolling keeps loading records until the end', async ({ page }) => {
@@ -251,14 +253,15 @@ test('no text is pure white', async ({ page }) => {
 
 test('prices show the currency of the account', async ({ page }) => {
   await page.goto('/vault'); // the mock account uses pounds
-  await expect(page.getByText('£250', { exact: true })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText('For sale from £250')).toBeVisible({ timeout: 40_000 });
   await expect(page.getByRole('main').getByText(/^\$/)).toHaveCount(0);
 
-  await page.route('**/api/discogs/price-suggestions/*', (route) =>
-    route.fulfill({ json: { 'Mint (M)': { currency: 'EUR', value: 31.34 } } }));
-  await page.getByRole('link', { name: 'Collection', exact: true }).click();
-  await page.getByRole('button', { name: /^Album art.*Newest Arrival/ }).click();
-  await expect(page.getByText('€31.34')).toBeVisible();
+  // The window of a record shows what the scan already found
+  await page.getByRole('heading', { name: 'Midnight Cartography', level: 3 }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('€400.00')).toBeVisible();
+  await expect(dialog.getByText('€500.00')).toBeVisible();
+  await expect(dialog.getByText('For sale from £250.00')).toBeVisible();
 });
 
 test('clicking beside a window closes it', async ({ page }) => {

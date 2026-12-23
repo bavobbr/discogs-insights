@@ -27,8 +27,9 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 ## ✨ Features
 
 ### 🔐 Multi-User Authentication (OAuth 1.0a)
-- Users can **Connect their own Discogs account** via OAuth 1.0a to view personalized collection insights.
-- A **Guest / Demo Mode** (backed by a pre-configured Personal Access Token) is available immediately without login. Every page tells guests whose records they are looking at, and logging in leads back to the page it was started from. The name shown is `DEMO_OWNER` in `src/lib/demo.ts`: change it together with `DISCOGS_USERNAME`.
+- **A username is enough** for collections that are public on Discogs. They are read with the site's own token, so there is no access to anyone's account; only the name is kept, in an HTTP-only cookie.
+- **Private collections need a login** via OAuth 1.0a. Discogs has no read-only login: it always gives full access. The app only reads, and says so where people log in. After logging out it links to the page on Discogs where the access can be removed.
+- A **Guest / Demo Mode** (backed by a pre-configured Personal Access Token) is available immediately without login. Every page tells guests whose records they are looking at, and seeing your own leads back to the page it was started from. The name shown is `DEMO_OWNER` in `src/lib/demo.ts`: change it together with `DISCOGS_USERNAME`.
 - Auth sessions are stored in secure **HTTP-only cookies** — tokens never reach the client. Every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs.
 - A login that was cancelled, failed or revoked on Discogs returns to the guest view with a message.
 - The nav bar shows the authenticated username and allows one-click logout.
@@ -45,7 +46,8 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 
 ### 🗄️ The Vault
 A dedicated analytics page for deep-diving into the most significant records in your collection:
-- **The Grails** — Your highest-value records by market price, ranked in a premium pedestal layout.
+- **Collection Total** — What the collection is worth in Near Mint, with the range from Very Good Plus to Mint: Discogs' price suggestions of every record, added up. It needs no login, so it works for public collections too. Discogs' own estimate is not used: it is only for the owner.
+- **The Grails** — Your highest-value records by Near Mint price, with the cheapest copy for sale below it, ranked in a premium pedestal layout.
 - **Most Coveted** — Records with the highest want/have community ratio.
 - **Hidden Gems** — Personal 5-star favorites that are rare in the wild (low "have" count).
 - **Archive Integrity Meter** — Live progress bar tracking how many records have been deep-scanned.
@@ -102,8 +104,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     │   │   ├── discogs/
     │   │   │   ├── master/             # Master release year lookup
     │   │   │   ├── release/[id]/       # Single release detail
-    │   │   │   ├── price-suggestions/  # Marketplace price data (rate-limited)
-    │   │   │   ├── collection-value/   # Collection value aggregation
+    │   │   │   ├── price/          # What a release is worth per condition
     │   │   │   └── sync/               # Collection sync endpoint
     │   │   └── persona/
     │   │       ├── route.ts            # AI text persona generation (Gemini 3.5 Flash-Lite)
@@ -166,9 +167,11 @@ Discogs enforces a hard limit of ~60 requests/minute. The app handles this with 
 | **Client queue** (`clientRateLimiter.ts`) | Browser | A tab-scoped FIFO queue. Every Discogs fetch call goes through `enqueueDiscogsRequest`, which spaces requests at a minimum 1200ms interval. This is the primary pacing mechanism. |
 | **Server guard** (`rateLimiter.ts`) | API routes | A fast-fail check — never sleeps. If a request arrives before the interval has elapsed, it throws `RateLimitError` and the route returns HTTP 429 with a `retryAfterMs` body. The client queue catches this and retries after the suggested delay. |
 
+Each logged-in user has their own limit. The demo and everyone who only gave a username share one, because those requests use the site's own token.
+
 In production the server guard persists last-request timestamps in **Vercel KV** so the state is shared across serverless function instances. In local dev it falls back to a `globalThis` Map.
 
-When Discogs itself answers 429, the server passes that on the same way, and the client waits and retries (up to 5 attempts). Answers from the server cache cost no Discogs request, so the client does not space those out.
+When Discogs itself answers 429, the server passes that on the same way, and the client waits and retries (up to 25 attempts). Answers from the server cache cost no Discogs request, so the client does not space those out.
 
 Gemini and OAuth calls are **not** routed through the Discogs rate limiter.
 
@@ -178,9 +181,9 @@ Discogs data is cached in two places. `cachePolicy.ts` sets how old it may get, 
 
 | Data | Maximum age | Browser (`browserCache.ts`) | Server (`discogsCache.ts`, KV) |
 |------|-------------|------------------------------|--------------------------------|
-| Collection | 6 hours | Yes | Guests only; signed-in users always get theirs live |
-| Collection value | 6 hours | No | Guests only |
-| Release details (price, want/have, country) | 6 hours | Yes | Shared by all users with the same currency |
+| Collection | 6 hours | Yes | The demo only; everyone else always gets theirs live |
+| Release details (cheapest copy, want/have, country) | 6 hours | Yes | Shared by all users with the same currency |
+| Prices per condition | 6 hours | Yes | Shared by everyone: always asked as the site's own account, because Discogs only answers accounts with seller settings |
 | Original release years | 30 days | Yes | Shared by all users |
 
 Six hours is the limit in the [Discogs API terms](https://support.discogs.com/hc/en-us/articles/360009334593). Release years are a deliberate exception: they practically never change.

@@ -1,12 +1,11 @@
 import { test, expect } from './fixtures';
-import { COLLECTION_VALUE, RECORDS } from './collection.mjs';
+import { RECORDS, TOTAL } from './collection.mjs';
 
 test('dashboard shows the whole collection, newest first', async ({ page, username }) => {
   await page.goto('/');
   const main = page.getByRole('main');
   await expect(main.getByText('SYNCED', { exact: true })).toBeVisible();
   await expect(main.getByText(String(RECORDS.length), { exact: true })).toBeVisible();
-  await expect(main.getByText(COLLECTION_VALUE.median)).toBeVisible();
 
   const cards = main.getByRole('button', { name: 'Album art' });
   await expect(cards).toHaveCount(RECORDS.length);
@@ -20,10 +19,10 @@ test('dashboard shows the whole collection, newest first', async ({ page, userna
 test.describe('guest mode', () => {
   test.use({ username: null });
 
-  test('guest sees the default library and can connect Discogs', async ({ page }) => {
+  test('guest sees the default library and can log in', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('main').getByText('SYNCED', { exact: true })).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Connect Discogs' })).toHaveAttribute('href', '/api/auth/login');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Log in with Discogs' })).toHaveAttribute('href', '/api/auth/login');
   });
 });
 
@@ -32,8 +31,8 @@ test('record details open with market prices and close again', async ({ page }) 
   await page.getByRole('button', { name: /Newest Arrival/ }).click();
   await expect(page.getByRole('heading', { name: 'Newest Arrival' })).toBeVisible();
   await expect(page.getByText('MOCK-107')).toBeVisible();
-  await expect(page.getByText('$42.50')).toBeVisible();
-  await expect(page.getByText('$36.25')).toBeVisible();
+  await expect(page.getByText('€62.50')).toBeVisible();
+  await expect(page.getByText('€50.00')).toBeVisible();
   await page.getByRole('button', { name: 'CLOSE', exact: true }).last().click();
   await expect(page.getByText('RECORD INSIGHTS')).toBeHidden();
 });
@@ -80,8 +79,15 @@ test('vault scans every record and ranks them', async ({ page }) => {
   const section = (name: string) =>
     page.getByRole('heading', { name, exact: true }).locator('xpath=../..');
   await expect(section('The Grails').getByRole('heading', { level: 3 }).first()).toHaveText('Midnight Cartography');
+  await expect(section('The Grails').getByRole('heading', { level: 3 }).nth(1)).toHaveText('Concrete Garden');
   await expect(section('Most Coveted').locator('p').first()).toHaveText('Concrete Garden');
   await expect(section('Hidden Gems')).toContainText('Seven Small Rooms');
+
+  // Record 109 has no price suggestions
+  const total = page.getByRole('region', { name: 'Collection total' });
+  await expect(total).toContainText(TOTAL.nearMint);
+  await expect(total).toContainText(`${TOTAL.veryGoodPlus} to ${TOTAL.mint}`);
+  await expect(total).toContainText('12 of 13 records');
 });
 
 test('persona page renders the generated profile', async ({ page }) => {

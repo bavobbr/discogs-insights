@@ -1,7 +1,9 @@
 import { redirectTo } from '@/lib/apiResponses';
-import { clearSession } from '@/lib/session';
+import { clearSession, readSession } from '@/lib/session';
 
 export async function GET() {
+  const wasLoggedIn = !!(await readSession());
   await clearSession();
-  return redirectTo('/');
+  // Only the user can end the access itself, on Discogs. The message says so.
+  return redirectTo(wasLoggedIn ? '/?auth=logged-out' : '/');
 }

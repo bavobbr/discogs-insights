@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { LoginRevokedError } from './discogs';
+import { CollectionHiddenError, LoginRevokedError } from './discogs';
 import { RateLimitError } from './rateLimiter';
 import { clearSession } from './session';
 
@@ -14,6 +14,10 @@ export async function discogsErrorResponse(error: unknown, label: string): Promi
   if (error instanceof LoginRevokedError) {
     await clearSession();
     return NextResponse.json({ error: 'Discogs login is no longer valid' }, { status: 401 });
+  }
+  if (error instanceof CollectionHiddenError) {
+    await clearSession();
+    return NextResponse.json({ error: error.reason }, { status: 403 });
   }
   console.error(`[${label}] Error:`, error);
   return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
-import { DiscogsRelease } from '@/lib/discogs';
+import { DiscogsRelease, getCollectionTotal } from '@/lib/discogs';
+import { formatPrice } from '@/lib/format';
 import { VaultPedestal } from '@/components/visualizations/VaultPedestal';
 import { RecordOverlay } from '@/components/ui/RecordOverlay';
 import { DemoNote } from '@/components/ui/DemoNote';
@@ -17,6 +18,7 @@ export function VaultClient() {
   const {
     releases,
     vaultMetadata,
+    vaultPrices,
     isSyncingVault,
     syncVaultData,
     isSyncing,
@@ -44,11 +46,11 @@ export function VaultClient() {
     // Only start the Vault sync once the main collection sync is finished (!isSyncing)
     if (!isAuthReady || isSyncing || isSyncingVault) return;
     // Try each record once per visit: one that keeps failing must not restart the scan forever
-    const missing = uniqueReleases.filter(r => !vaultMetadata[r.id] && !attemptedRef.current.has(r.id));
+    const missing = uniqueReleases.filter(r => !(vaultMetadata[r.id] && vaultPrices[r.id]) && !attemptedRef.current.has(r.id));
     if (missing.length === 0) return;
     missing.forEach(r => attemptedRef.current.add(r.id));
     syncVaultData(uniqueReleases.map(r => r.id));
-  }, [uniqueReleases, isAuthReady, isSyncing, isSyncingVault, syncVaultData, vaultMetadata]);
+  }, [uniqueReleases, isAuthReady, isSyncing, isSyncingVault, syncVaultData, vaultMetadata, vaultPrices]);
 
   useEffect(() => {
     if (!isSyncingVault && vaultTotalCount > 0 && !vaultScannedRef.current) {
@@ -57,18 +59,21 @@ export function VaultClient() {
     }
   }, [isSyncingVault, vaultTotalCount]);
 
+  // Every copy counts, also the second one of the same release
+  const total = useMemo(() => getCollectionTotal(releases, vaultPrices), [releases, vaultPrices]);
+
   // Derived Categories
   const grails = useMemo(() => {
     return [...uniqueReleases]
-      .filter(r => vaultMetadata[r.id]?.lowest_price !== undefined || r.rating === 5)
+      .filter(r => vaultPrices[r.id]?.nearMint || r.rating === 5)
       .sort((a, b) => {
-        const priceA = vaultMetadata[a.id]?.lowest_price || 0;
-        const priceB = vaultMetadata[b.id]?.lowest_price || 0;
+        const priceA = vaultPrices[a.id]?.nearMint || 0;
+        const priceB = vaultPrices[b.id]?.nearMint || 0;
         if (priceB !== priceA) return priceB - priceA;
         return (b.rating || 0) - (a.rating || 0); // Fallback to rating
       })
       .slice(0, 11);
-  }, [uniqueReleases, vaultMetadata]);
+  }, [uniqueReleases, vaultPrices]);
   
   const mostCoveted = useMemo(() => {
     return uniqueReleases
@@ -110,6 +115,19 @@ export function VaultClient() {
            The Vault
         </h1>
         
+        {total.pricedCount > 0 && (
+          <div role="region" aria-label="Collection total" className="mt-12">
+            <span className="font-label font-bold uppercase text-[10px] tracking-widest text-tertiary">Value in Near Mint</span>
+            <p className="mt-2 font-headline font-black text-5xl lg:text-7xl tracking-tighter leading-none text-tertiary tabular-nums">
+              {formatPrice(total.nearMint, total.currency, { round: true })}
+            </p>
+            <p className="mt-4 mx-auto max-w-md font-body italic text-lg text-on-surface-variant leading-snug">
+              {formatPrice(total.veryGoodPlus, total.currency, { round: true })} to {formatPrice(total.mint, total.currency, { round: true })}, depending
+              on condition: from Very Good Plus to Mint. Discogs&rsquo; price suggestions for {total.pricedCount} of {releases.length} records{isSyncingVault && ' so far'}.
+            </p>
+          </div>
+        )}
+
         {/* Progress Header / Integrity Meter — only shown while scanning */}
         {isSyncingVault && (
           <div className="max-w-xl mx-auto mt-12 p-6 rounded-xl bg-surface-container-low">
@@ -154,6 +172,7 @@ export function VaultClient() {
                 release={release} 
                 rank={i + 1}
                 details={vaultMetadata[release.id]}
+                price={vaultPrices[release.id]}
                 variant="large"
                 onClick={() => openRelease(release, 'grails_top3')}
               />
@@ -168,6 +187,7 @@ export function VaultClient() {
                   release={release}
                   rank={i + 4}
                   details={vaultMetadata[release.id]}
+                  price={vaultPrices[release.id]}
                   variant="small"
                   onClick={() => openRelease(release, 'grails')}
                 />

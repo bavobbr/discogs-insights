@@ -2,19 +2,20 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { DiscogsRelease, ReleaseDetails } from '@/lib/discogs';
+import { DiscogsRelease, PriceSuggestion, ReleaseDetails } from '@/lib/discogs';
 import { formatPrice } from '@/lib/format';
 import { pressable } from '@/lib/pressable';
 
 interface VaultPedestalProps {
   release: DiscogsRelease;
   details?: ReleaseDetails;
+  price?: PriceSuggestion;
   rank: number;
   variant?: 'large' | 'small';
   onClick?: () => void;
 }
 
-export function VaultPedestal({ release, details, rank, variant = 'large', onClick }: VaultPedestalProps) {
+export function VaultPedestal({ release, details, price, rank, variant = 'large', onClick }: VaultPedestalProps) {
   const isSmall = variant === 'small';
   const wantToHaveRatio = details 
     ? (details.community.want / Math.max(1, details.community.have)).toFixed(1)
@@ -77,10 +78,10 @@ export function VaultPedestal({ release, details, rank, variant = 'large', onCli
               <span className={`font-headline font-bold ${isSmall ? 'text-[8px]' : 'text-[10px]'} text-primary/60 tracking-widest uppercase`}>W/H</span>
               <span className={`font-headline font-black ${isSmall ? 'text-[10px]' : 'text-xs'} text-primary`}>{wantToHaveRatio}x</span>
             </div>
-            {details.lowest_price && (
+            {price?.nearMint && (
               <div className="flex flex-col items-center">
-                <span className={`font-headline font-bold ${isSmall ? 'text-[8px]' : 'text-[10px]'} text-green-500/60 tracking-widest uppercase`}>VAL</span>
-                <span className={`font-headline font-black ${isSmall ? 'text-[10px]' : 'text-xs'} text-green-500`}>{formatPrice(details.lowest_price, details.currency, { round: true })}</span>
+                <span className={`font-headline font-bold ${isSmall ? 'text-[8px]' : 'text-[10px]'} text-green-500/60 tracking-widest uppercase`}>NM</span>
+                <span className={`font-headline font-black ${isSmall ? 'text-[10px]' : 'text-xs'} text-green-500`}>{formatPrice(price.nearMint, price.currency, { round: true })}</span>
               </div>
             )}
             <div className="flex flex-col items-center">
@@ -88,6 +89,11 @@ export function VaultPedestal({ release, details, rank, variant = 'large', onCli
               <span className={`font-headline font-black ${isSmall ? 'text-[10px]' : 'text-xs'} text-secondary`}>{details.community.rating.average.toFixed(1)}</span>
             </div>
           </div>
+        )}
+        {details?.lowest_price && (
+          <p className={`font-body italic ${isSmall ? 'text-[10px]' : 'text-sm'} text-on-surface-variant pt-1`}>
+            For sale from {formatPrice(details.lowest_price, details.currency)}
+          </p>
         )}
       </div>
     </div>

@@ -1,8 +1,9 @@
 import { API_URL, getOAuthHeader } from './oauth';
 import { enqueueDiscogsRequest, RateLimitError } from './rateLimiter';
 
+/** oauth: the user's own login. pat: the site's own token, which can only see what is public. */
 export interface DiscogsAuth {
-  token: string;
+  token?: string;
   secret?: string;
   username?: string;
   method: 'pat' | 'oauth';
@@ -50,11 +51,14 @@ export interface DiscogsRelease {
   };
 }
 
-export interface PriceSuggestions {
-  [condition: string]: {
-    currency: string;
-    value: number;
-  };
+/** What a release is worth per condition, based on past sales. Null when Discogs has no suggestion. */
+export interface PriceSuggestion {
+  id: number;
+  currency: string | null;
+  veryGoodPlus: number | null;
+  nearMint: number | null;
+  mint: number | null;
+  fetchedAt: number; // when this came from Discogs
 }
 
 export interface ReleaseDetails {
@@ -95,6 +99,13 @@ const DEFAULT_RETRY_MS = 10_000;
 /** Discogs no longer accepts the user's login, for example because they revoked it in their settings. */
 export class LoginRevokedError extends Error {}
 
+/** The collection of this username cannot be shown without a login: it is private, or there is no such user. */
+export class CollectionHiddenError extends Error {
+  constructor(public readonly reason: 'private' | 'unknown') {
+    super(`Collection not available: ${reason}`);
+  }
+}
+
 /** Refusals that need more than "it failed": too fast means wait and try again, a revoked login means log out. */
 function throwIfRefused(res: Response, auth?: DiscogsAuth) {
   if (res.status === 401 && auth?.method === 'oauth') throw new LoginRevokedError('Discogs login is no longer valid');
@@ -125,9 +136,12 @@ function getUsername(auth?: DiscogsAuth) {
   return auth?.username || DEFAULT_USERNAME;
 }
 
-/** Stable key used to identify which per-user queue to use. */
+/**
+ * The account Discogs sees us as: it counts the requests, and its currency is used for prices.
+ * Without a login that is the site's own, whoever's collection is shown.
+ */
 export function getUserKey(auth?: DiscogsAuth): string {
-  return auth?.username || DEFAULT_USERNAME || 'guest';
+  return (auth?.method === 'oauth' && auth.username) || DEFAULT_USERNAME;
 }
 
 export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perPage: number = 100): Promise<CollectionResponse | null> {
@@ -143,12 +157,14 @@ export async function fetchCollection(auth?: DiscogsAuth, page: number = 1, perP
   return enqueueDiscogsRequest(userKey, async () => {
     const fetchedAt = Date.now();
     // Newest first, so page 1 is enough to see that records were added
-    const res = await fetch(`${API_URL}/users/${username}/collection/folders/0/releases?page=${page}&per_page=${perPage}&sort=added&sort_order=desc`, {
+    const res = await fetch(`${API_URL}/users/${encodeURIComponent(username)}/collection/folders/0/releases?page=${page}&per_page=${perPage}&sort=added&sort_order=desc`, {
       headers,
       // Next's own cache serves outdated answers while it refreshes. All caching is in discogsCache.ts.
       cache: 'no-store',
     });
     throwIfRefused(res, auth);
+    if (auth?.method === 'pat' && res.status === 403) throw new CollectionHiddenError('private');
+    if (auth?.method === 'pat' && res.status === 404) throw new CollectionHiddenError('unknown');
     if (!res.ok) {
       console.error(`Failed to fetch collection from Discogs: ${res.statusText}`);
       return null;
@@ -230,7 +246,7 @@ export async function fetchAccountCurrency(auth?: DiscogsAuth): Promise<string |
   const headers = getAuthHeaders(auth);
   if (!headers.Authorization) return null;
   try {
-    const res = await fetch(`${API_URL}/users/${encodeURIComponent(getUsername(auth))}`, { headers, cache: 'no-store' });
+    const res = await fetch(`${API_URL}/users/${encodeURIComponent(getUserKey(auth))}`, { headers, cache: 'no-store' });
     return res.ok ? (await res.json()).curr_abbr || null : null;
   } catch (error) {
     console.error('Account currency fetch error:', error);
@@ -239,35 +255,29 @@ export async function fetchAccountCurrency(auth?: DiscogsAuth): Promise<string |
 }
 
 /**
- * Fetches price suggestions based on marketplace history for different conditions.
+ * Fetches what a release is worth per condition. Throws when the request failed, so that is never
+ * cached as "no suggestion".
+ *
+ * Always asks as the site's own account, also for people who are logged in: Discogs only answers
+ * accounts that have seller settings, in the currency they sell in.
  */
-export async function fetchPriceSuggestions(id: number, auth?: DiscogsAuth): Promise<PriceSuggestions | null> {
-  const headers = getAuthHeaders(auth);
-  const userKey = getUserKey(auth);
-  if (!headers.Authorization) return null;
+export async function fetchPriceSuggestion(id: number): Promise<PriceSuggestion> {
+  return enqueueDiscogsRequest(getUserKey(), async () => {
+    const fetchedAt = Date.now();
+    const res = await fetch(`${API_URL}/marketplace/price_suggestions/${id}`, { headers: getAuthHeaders(), cache: 'no-store' });
+    throwIfRefused(res);
+    if (!res.ok && res.status !== 404) throw new Error(`Failed to fetch price of ${id}: ${res.status} ${res.statusText}`);
 
-  return enqueueDiscogsRequest(userKey, async () => {
-    try {
-      const res = await fetch(`${API_URL}/marketplace/price_suggestions/${id}`, {
-        headers,
-        cache: 'no-store'
-      });
-      throwIfRefused(res, auth);
-
-      if (!res.ok) {
-        if (res.status === 404) return null;
-        console.warn(`Failed to fetch price suggestions for ${id}: ${res.statusText}`);
-        return null;
-      }
-
-      const data = await res.json();
-      console.log(`[Discogs API] Price suggestions for ${id}:`, Object.keys(data));
-      return data;
-    } catch (error) {
-      if (error instanceof RateLimitError || error instanceof LoginRevokedError) throw error;
-      console.error('Price suggestions fetch error:', error);
-      return null;
-    }
+    const suggestions: Record<string, { currency: string; value: number } | undefined> = res.ok ? await res.json() : {};
+    const nearMint = suggestions['Near Mint (NM or M-)'];
+    return {
+      id,
+      currency: nearMint?.currency ?? null,
+      veryGoodPlus: suggestions['Very Good Plus (VG+)']?.value ?? null,
+      nearMint: nearMint?.value ?? null,
+      mint: suggestions['Mint (M)']?.value ?? null,
+      fetchedAt,
+    };
   });
 }
 
@@ -292,6 +302,30 @@ export function identifyVaultCandidates(releases: DiscogsRelease[]): DiscogsRele
       return (a.basic_information.year || 0) - (b.basic_information.year || 0);
     })
     .slice(0, 40); // Rate limit safety buffer
+}
+
+export interface CollectionTotal {
+  currency: string | null;
+  veryGoodPlus: number;
+  nearMint: number;
+  mint: number;
+  pricedCount: number; // copies in the total; Discogs has no suggestion for the others, or they are not looked up yet
+}
+
+/** What all copies in the collection are worth together, when all of them are in the same condition. */
+export function getCollectionTotal(releases: DiscogsRelease[], prices: Record<number, PriceSuggestion>): CollectionTotal {
+  const total: CollectionTotal = { currency: null, veryGoodPlus: 0, nearMint: 0, mint: 0, pricedCount: 0 };
+  for (const { id } of releases) {
+    const price = prices[id];
+    if (!price?.nearMint) continue;
+    total.currency ??= price.currency;
+    if (price.currency !== total.currency) continue; // the site's account changed currency: never add those up
+    total.nearMint += price.nearMint;
+    total.veryGoodPlus += price.veryGoodPlus ?? price.nearMint;
+    total.mint += price.mint ?? price.nearMint;
+    total.pricedCount++;
+  }
+  return total;
 }
 
 /** Original release year if known, otherwise the year of this pressing. Null if Discogs has neither. */
@@ -473,33 +507,6 @@ export function getTopVibrations(releases: DiscogsRelease[]) {
     .map(([name, count]) => ({ name, count, releases: styleReleases[name] || [] }));
 
   return { topGenres, risingRhythms, signatureStyles };
-}
-
-export interface CollectionValue {
-  maximum: string;
-  median: string;
-  minimum: string;
-}
-
-export async function fetchCollectionValue(auth?: DiscogsAuth): Promise<CollectionValue | null> {
-  const headers = getAuthHeaders(auth);
-  const username = getUsername(auth);
-  const userKey = getUserKey(auth);
-  if (!headers.Authorization) return null;
-
-  return enqueueDiscogsRequest(userKey, async () => {
-    const res = await fetch(`${API_URL}/users/${username}/collection/value`, {
-      headers,
-      cache: 'no-store',
-    });
-    throwIfRefused(res, auth);
-
-    if (!res.ok) {
-      console.error(`Failed to fetch collection value: ${res.statusText}`);
-      return null;
-    }
-    return res.json();
-  });
 }
 
 export interface ArtistData {

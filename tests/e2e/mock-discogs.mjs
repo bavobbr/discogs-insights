@@ -1,6 +1,6 @@
 /** Stand-in for api.discogs.com. Started by playwright.config.ts. */
 import { createServer } from 'node:http';
-import { COLLECTION_VALUE, PAGE_SIZE, PRICE_SUGGESTIONS, RECORDS } from './collection.mjs';
+import { PAGE_SIZE, RECORDS, nearMint } from './collection.mjs';
 import { handleKv } from './mock-kv.mjs';
 
 const PORT = Number(process.env.MOCK_DISCOGS_PORT);
@@ -49,7 +49,6 @@ function respond(path, url) {
       releases: records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(toRelease),
     };
   }
-  if (/^\/users\/[^/]+\/collection\/value$/.test(path)) return COLLECTION_VALUE;
   if (/^\/masters\/900\d$/.test(path)) return { id: Number(path.slice(9)), year: path.endsWith('3') ? 0 : 1980 };
   if ((m = path.match(/^\/masters\/(\d+)$/))) {
     const record = RECORDS.find((r) => r.masterId === Number(m[1]));
@@ -63,7 +62,15 @@ function respond(path, url) {
     };
   }
   if ((m = path.match(/^\/users\/([^/]+)$/))) return { username: m[1], curr_abbr: m[1].startsWith('dollar') ? 'USD' : 'GBP' };
-  if (/^\/marketplace\/price_suggestions\/\d+$/.test(path)) return PRICE_SUGGESTIONS;
+  if ((m = path.match(/^\/marketplace\/price_suggestions\/(\d+)$/))) {
+    const value = nearMint(Number(m[1]));
+    return value ? {
+      'Mint (M)': { currency: 'EUR', value: value * 1.25 },
+      'Near Mint (NM or M-)': { currency: 'EUR', value },
+      'Very Good Plus (VG+)': { currency: 'EUR', value: value * 0.75 },
+      'Poor (P)': { currency: 'EUR', value: 1 },
+    } : {};
+  }
   return undefined;
 }
 
@@ -92,10 +99,20 @@ createServer(async (req, res) => {
   if (req.headers.authorization?.includes('oauth_token="revoked"')) return json(401, { message: 'Invalid token.' });
 
   calls[server].push(path);
+  // Only accounts with seller settings get price suggestions, and most users are no sellers
+  if (path.startsWith('/marketplace/') && req.headers.authorization?.startsWith('OAuth')) return json(200, {});
   const failure = failOnce.get(path);
   if (failure) {
     failOnce.delete(path);
     return json(failure, { message: 'Mocked failure' }, { 'Retry-After': '1' });
+  }
+  // Without the owner's login, a private collection is refused
+  const [, owner] = path.match(/^\/users\/([^/]+)\/collection\/.+$/) ?? [];
+  const isOwner = req.headers.authorization?.startsWith('OAuth') || owner === 'mock-guest';
+  if (owner && !isOwner) {
+    if (owner.startsWith('nobody-')) return json(404, { message: 'User does not exist or may have been deleted.' });
+    if (owner.startsWith('private-')) return json(403, { message: 'You are not allowed to view this resource.' });
+    if (owner.startsWith('empty-')) return json(200, { pagination: { page: 1, pages: 1, per_page: 1, items: 0, urls: {} }, releases: [] });
   }
   const body = respond(path, url);
   return json(body ? 200 : 404, body ?? { message: 'Not mocked' });

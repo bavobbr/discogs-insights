@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { trackLogout } from '@/lib/analytics';
-import { ConnectLink } from '@/components/ui/ConnectLink';
+import { ConnectButton } from '@/components/ui/ConnectButton';
+import { LoginLink } from '@/components/ui/LoginLink';
 import { AboutSheet } from './AboutSheet';
 
 export function TopAppBar() {
@@ -111,7 +112,7 @@ export function TopAppBar() {
           </nav>
         </div>
         
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <div className="hidden lg:flex items-center gap-4">
             {user && (
               <button
@@ -137,10 +138,9 @@ export function TopAppBar() {
 
           {/* Until we know who this is, neither: a flash of the wrong one looks like being logged out */}
           {isAuthReady && !user && (
-            <ConnectLink className="inline-flex items-center justify-center px-4 rounded-xs bg-linear-45 from-primary to-primary-container text-on-primary-fixed font-label font-black uppercase text-[10px] tracking-widest whitespace-nowrap hover:brightness-110 active:scale-95 transition">
-              {/* The short version where the menu needs the space */}
-              Connect<span className="sr-only sm:not-sr-only xl:sr-only 2xl:not-sr-only sm:whitespace-pre xl:whitespace-nowrap 2xl:whitespace-pre"> Discogs</span>
-            </ConnectLink>
+            <ConnectButton className="inline-flex items-center justify-center px-3 sm:px-4 rounded-xs bg-linear-45 from-primary to-primary-container text-on-primary-fixed font-label font-black uppercase text-[10px] tracking-widest whitespace-nowrap hover:brightness-110 active:scale-95 transition">
+              My records
+            </ConnectButton>
           )}
 
           {user && (
@@ -157,17 +157,23 @@ export function TopAppBar() {
               </button>
 
               {isProfileOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-surface-container-high rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.4)] p-2 animate-in fade-in slide-in-from-top-2">
+                <div className="absolute right-0 mt-2 w-64 bg-surface-container-high rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.4)] p-2 animate-in fade-in slide-in-from-top-2">
                   <div className="px-4 py-3 mb-2 rounded-lg bg-surface-container-low">
-                    <p className="text-[10px] text-[#E5E2E1]/50 uppercase tracking-widest font-bold">Authenticated as</p>
+                    <p className="text-[10px] text-[#E5E2E1]/50 uppercase tracking-widest font-bold">{user.isLoggedIn ? 'Logged in as' : 'Public collection of'}</p>
                     <p className="text-sm font-headline font-bold text-primary truncate">{user.username}</p>
                   </div>
+                  {!user.isLoggedIn && (
+                    <LoginLink className="w-full flex items-center gap-3 px-4 py-2 text-left text-xs font-bold text-[#E5E2E1]/70 hover:text-on-surface hover:bg-surface-bright rounded-xs transition-all">
+                      <span aria-hidden className="material-symbols-outlined text-sm">login</span>
+                      Log in with Discogs
+                    </LoginLink>
+                  )}
                   <button
                     onClick={() => { trackLogout(); logout(); }}
                     className="w-full flex items-center gap-3 px-4 py-2 text-left text-xs font-bold text-[#E5E2E1]/70 hover:text-on-surface hover:bg-surface-bright rounded-xs transition-all"
                   >
-                    <span className="material-symbols-outlined text-sm">logout</span>
-                    Logout
+                    <span aria-hidden className="material-symbols-outlined text-sm">logout</span>
+                    {user.isLoggedIn ? 'Logout' : 'Show another collection'}
                   </button>
                 </div>
               )}

@@ -14,7 +14,8 @@
 import { CACHE_HEADER } from './cachePolicy';
 
 const MIN_INTERVAL_MS = 1200; // matches server-side guard
-const MAX_ATTEMPTS = 5;
+// Everyone without a login shares one Discogs limit, so in busy hours this can take many tries
+const MAX_ATTEMPTS = 25;
 
 interface QueueEntry {
   task: () => Promise<unknown>;
@@ -50,7 +51,8 @@ async function run(task: () => Promise<unknown>): Promise<unknown> {
     // Two tabs open, borderline timing, or Discogs itself asking us to slow down
     const retryDelay = await getRetryDelay(result);
     if (retryDelay === null || attempt === MAX_ATTEMPTS) return result;
-    await sleep(retryDelay);
+    // Refused more than once: it is busy. A bit of chance, or everyone refused together comes back together.
+    await sleep(retryDelay + (attempt > 1 ? Math.random() * MIN_INTERVAL_MS : 0));
   }
 }
 

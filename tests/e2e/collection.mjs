@@ -50,8 +50,29 @@ export const RECORDS = [
 ];
 
 export const PAGE_SIZE = 6;
-export const COLLECTION_VALUE = { minimum: '€100.00', median: '€485.50', maximum: '€900.00' };
-export const PRICE_SUGGESTIONS = {
-  'Mint (M)': { currency: 'USD', value: 42.5 },
-  'Near Mint (NM or M-)': { currency: 'USD', value: 36.25 },
-};
+
+/**
+ * What a Near Mint copy is worth: twice the cheapest one for sale, except
+ * - 105 is worth more than 111, although its cheapest copy costs less: grails are ranked by this price;
+ * - 108 has a value although nobody sells it;
+ * - 109 has no price suggestions.
+ * @type {Record<number, number | null>}
+ */
+const NEAR_MINT = { 105: 200, 111: 100, 108: 50, 109: null, 104: 400 };
+
+/** @param {number} id */
+export function nearMint(id) {
+  return id in NEAR_MINT ? NEAR_MINT[id] : (RECORDS.find((r) => r.id === id)?.price ?? 0) * 2;
+}
+
+/** The totals of the above. Very Good Plus is worth a quarter less than Near Mint, Mint a quarter more. */
+export const TOTAL = { veryGoodPlus: '€815', nearMint: '€1,086', mint: '€1,358' };
+
+/** The answer of our own API for these records. @param {number[]} [ids] */
+export const prices = (ids = RECORDS.map((r) => r.id)) => Object.fromEntries(ids.map((id) => {
+  const value = nearMint(id);
+  return [id, {
+    id, currency: value && 'EUR', fetchedAt: Date.now(),
+    veryGoodPlus: value && value * 0.75, nearMint: value, mint: value && value * 1.25,
+  }];
+}));

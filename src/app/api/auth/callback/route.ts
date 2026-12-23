@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { getAccessToken, getIdentity } from '@/lib/oauth';
 import { redirectTo } from '@/lib/apiResponses';
-import { writeSession } from '@/lib/session';
+import { clearPublicUsername, writeSession } from '@/lib/session';
 import { getReturnPage } from '@/lib/demo';
 
 /** Discogs sends the user back here after they authorized, or refused, the app. */
@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
     const { username } = await getIdentity(token, secret);
 
     await writeSession({ token, secret, username });
+    await clearPublicUsername();
     cookieStore.delete('discogs_request_token_secret');
     const returnPage = getReturnPage(cookieStore.get('login_return_page')?.value);
     cookieStore.delete('login_return_page');

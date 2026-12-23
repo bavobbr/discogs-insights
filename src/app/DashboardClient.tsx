@@ -11,7 +11,7 @@ import { DEMO_OWNER } from '@/lib/demo';
 import { NO_FILTER, filterCollection, filterOptions, isFiltering } from '@/lib/search';
 
 export function DashboardClient() {
-  const { releases, startSync, totalItems, isSyncing, progress, isAuthReady, user, collectionValue, masterYears } = useDiscogsSync();
+  const { releases, startSync, totalItems, isSyncing, progress, isAuthReady, user, masterYears } = useDiscogsSync();
   const [filter, setFilter] = useState(NO_FILTER);
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export function DashboardClient() {
         <div className="flex justify-between items-start mb-2">
           <span className="font-headline font-bold uppercase text-[10px] tracking-widest text-primary">CRATE DIGGER DASHBOARD</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 mt-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 mt-6">
           <div className="flex flex-col border-l-2 border-primary pl-6 py-4 bg-surface-container-low/30 hover:bg-surface-container-low transition-colors duration-300">
             <span className="font-headline font-bold uppercase text-xs text-on-surface-variant tracking-tighter mb-2">Total Collection</span>
             <div className="flex items-center gap-3">
@@ -76,20 +76,6 @@ export function DashboardClient() {
               {totalItems > 0 && (
                 <div className="px-2 py-0.5 bg-primary/10 rounded-xs">
                   <span className="font-headline font-bold text-[10px] text-primary uppercase">RECORDS</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col border-l-2 border-secondary pl-6 py-4 bg-surface-container-low/30 hover:bg-surface-container-low transition-colors duration-300">
-            <span className="font-headline font-bold uppercase text-xs text-on-surface-variant tracking-tighter mb-2">Estimated Value</span>
-            <div className="flex items-center gap-3">
-              <span className="font-headline font-black text-4xl tracking-tighter text-secondary">
-                {collectionValue?.median || '—'}
-              </span>
-              {collectionValue && (
-                <div className="px-2 py-0.5 bg-secondary/10 rounded-xs">
-                  <span className="font-headline font-bold text-[10px] text-secondary uppercase">MEDIAN</span>
                 </div>
               )}
             </div>

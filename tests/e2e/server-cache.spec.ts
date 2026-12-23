@@ -1,19 +1,22 @@
 import { test, expect } from './fixtures';
-import { COLLECTION_VALUE, RECORDS } from './collection.mjs';
+import { RECORDS, TOTAL } from './collection.mjs';
 
 // The cache all visitors share. Runs on a second app server that has the key-value store switched on.
 
 const discogsCalls = async (): Promise<string[]> => (await fetch('http://127.0.0.1:4010/cached/calls')).json();
 
 test.describe.configure({ mode: 'serial' });
-test.use({ baseURL: 'http://127.0.0.1:3101' });
+test.use({ baseURL: 'http://127.0.0.1:3101', scanPrices: true });
 
 test('the first visitor fills the cache', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto('/vault');
   await expect(page.getByText('Archive Integrity')).toBeVisible();
-  await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 40_000 });
+  await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 70_000 });
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL.nearMint);
   const calls = await discogsCalls();
   expect(calls.filter((path) => path.startsWith('/releases/'))).toHaveLength(RECORDS.length);
+  expect(calls.filter((path) => path.startsWith('/marketplace/'))).toHaveLength(RECORDS.length);
   expect(calls).toContain('/masters/501');
 });
 
@@ -21,10 +24,11 @@ test('the next visitor gets details and years at once, without asking Discogs', 
   const before = await discogsCalls();
   await page.goto('/vault');
   await expect(page.getByRole('heading', { name: 'Midnight Cartography', level: 3 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL.nearMint);
   await page.getByRole('link', { name: 'Decade Heatmap' }).click();
   await expect(page.getByText('Golden Era').locator('xpath=ancestor::*[contains(@class,"cursor-pointer")]')).toContainText('3 ITEMS');
   const calls = (await discogsCalls()).slice(before.length);
-  expect(calls.filter((path) => /^\/(releases|masters)\//.test(path))).toEqual([]);
+  expect(calls.filter((path) => /^\/(releases|masters|marketplace)\//.test(path))).toEqual([]);
   // Their own collection is never taken from the shared cache
   expect(calls.filter((path) => path.endsWith('/releases'))).toHaveLength(3);
 });
@@ -43,7 +47,6 @@ test.describe('guests', () => {
     const start = Date.now();
     await second.goto('/');
     await expect(second.getByRole('main').getByText('SYNCED', { exact: true })).toBeVisible();
-    await expect(second.getByRole('main').getByText(COLLECTION_VALUE.median)).toBeVisible();
     await expect(second.getByRole('main').getByRole('button', { name: 'Album art' })).toHaveCount(RECORDS.length);
     expect(Date.now() - start).toBeLessThan(3000); // no pacing between cached pages
     await context.close();
@@ -88,7 +91,7 @@ test('prices in different currencies are kept apart', async ({ playwright, baseU
 
 test('bulk lookup rejects bad input', async ({ request }) => {
   const tooMany = Array.from({ length: 101 }, (_, i) => i + 1).join();
-  for (const query of ['type=user&ids=1', 'type=master&ids=', 'type=master&ids=1,x', `type=release&ids=${tooMany}`]) {
+  for (const query of ['type=user&ids=1', 'type=master&ids=', 'type=master&ids=1,x', 'type=price&ids=x', `type=release&ids=${tooMany}`]) {
     expect((await request.get(`/api/discogs/cached?${query}`)).status(), query.slice(0, 40)).toBe(400);
   }
 });
