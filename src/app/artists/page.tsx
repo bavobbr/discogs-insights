@@ -20,10 +20,12 @@ export const metadata: Metadata = {
 
 export default function ArtistsPage() {
   return (
-    <main className="min-h-screen bg-surface">
+    <>
       <TopAppBar />
-      <ArtistClient />
+      <main className="min-h-screen bg-surface">
+        <ArtistClient />
+      </main>
       <BottomNavBar />
-    </main>
+    </>
   );
 }

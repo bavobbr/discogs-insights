@@ -62,8 +62,7 @@ test('logging out returns to the homepage of this site', async ({ page, baseURL 
   await skipCollection(page);
   await page.getByRole('button', { name: /Logout/ }).click();
   await expect(page).toHaveURL(`${baseURL}/`);
-  await page.getByRole('button', { name: 'Account' }).click();
-  await expect(page.getByText('Guest Mode')).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Connect Discogs' })).toBeVisible();
   expect(await session(page)).toBeUndefined();
 });
 

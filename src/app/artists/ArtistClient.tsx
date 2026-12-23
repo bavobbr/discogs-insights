@@ -7,6 +7,8 @@ import { ArtistHero } from '@/components/ui/ArtistHero';
 import { ArtistCard } from '@/components/ui/ArtistCard';
 import { ArtistRankingRow } from '@/components/ui/ArtistRankingRow';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
+import { DemoNote } from '@/components/ui/DemoNote';
+import { DEMO_OWNER } from '@/lib/demo';
 
 export function ArtistClient() {
   const { releases, isSyncing, startSync, isAuthReady } = useDiscogsSync();
@@ -62,6 +64,7 @@ export function ArtistClient() {
 
   return (
     <div className="pt-28 pb-32 px-6 max-w-(--breakpoint-xl) mx-auto">
+      <DemoNote text={`These are the artists ${DEMO_OWNER} owns most of.`} action="See who tops yours" />
       {/* Hero Section */}
       <ArtistHero artist={mvp} onClick={handleArtistClick} />
 

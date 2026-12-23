@@ -5,6 +5,8 @@ import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { analyzeGenres, getTopVibrations, VibrationItem, DiscogsRelease } from '@/lib/discogs';
 import { GenreStyleMatrix } from '@/components/visualizations/GenreStyleMatrix';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
+import { DemoNote } from '@/components/ui/DemoNote';
+import { DEMO_OWNER } from '@/lib/demo';
 
 const STAT_INFO = {
   topGenres: {
@@ -135,6 +137,7 @@ export function GenreClient() {
 
   return (
     <main className="pt-28 pb-32 px-4 md:px-12 min-h-screen max-w-6xl mx-auto">
+      <DemoNote text={`You are looking at ${DEMO_OWNER}'s crates.`} action="See what yours are made of" />
 
       {/* Header Section */}
       <section className="mb-12">

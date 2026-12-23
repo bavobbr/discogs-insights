@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { getAccessToken, getIdentity } from '@/lib/oauth';
 import { redirectTo } from '@/lib/apiResponses';
 import { writeSession } from '@/lib/session';
+import { getReturnPage } from '@/lib/demo';
 
 /** Discogs sends the user back here after they authorized, or refused, the app. */
 export async function GET(request: NextRequest) {
@@ -22,7 +23,9 @@ export async function GET(request: NextRequest) {
 
     await writeSession({ token, secret, username });
     cookieStore.delete('discogs_request_token_secret');
-    return redirectTo('/?oauth_success=1');
+    const returnPage = getReturnPage(cookieStore.get('login_return_page')?.value);
+    cookieStore.delete('login_return_page');
+    return redirectTo(`${returnPage}?oauth_success=1`);
   } catch (error) {
     console.error('OAuth Callback Error:', error);
     return redirectTo('/?auth=failed');

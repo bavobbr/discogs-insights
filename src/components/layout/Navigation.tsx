@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { trackLogout } from '@/lib/analytics';
+import { ConnectLink } from '@/components/ui/ConnectLink';
 import { AboutSheet } from './AboutSheet';
 
 export function TopAppBar() {
@@ -13,7 +14,7 @@ export function TopAppBar() {
     isSyncing, progress, startSync, syncedCount, totalItems,
     isSyncingVault, vaultScannedCount, vaultTotalCount,
     isSyncingMasters, masterSyncedCount, masterTotalCount,
-    user, logout
+    user, isAuthReady, logout
   } = useDiscogsSync();
 
   const isAnySyncing = isSyncing || isSyncingVault || isSyncingMasters;
@@ -134,59 +135,44 @@ export function TopAppBar() {
             <span className="material-symbols-outlined text-lg">info</span>
           </button>
 
-          <div ref={profileRef} onKeyDown={handleProfileKeyDown} className="relative">
-            <button
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
-              aria-label="Account"
-              aria-expanded={isProfileOpen}
-              className="w-8 h-8 rounded-xs bg-surface-container-high overflow-hidden transition-all relative group"
-            >
-              {user ? (
+          {/* Until we know who this is, neither: a flash of the wrong one looks like being logged out */}
+          {isAuthReady && !user && (
+            <ConnectLink className="inline-flex items-center justify-center px-4 rounded-xs bg-linear-45 from-primary to-primary-container text-on-primary-fixed font-label font-black uppercase text-[10px] tracking-widest whitespace-nowrap hover:brightness-110 active:scale-95 transition">
+              {/* The short version where the menu needs the space */}
+              Connect<span className="sr-only sm:not-sr-only xl:sr-only 2xl:not-sr-only sm:whitespace-pre xl:whitespace-nowrap 2xl:whitespace-pre"> Discogs</span>
+            </ConnectLink>
+          )}
+
+          {user && (
+            <div ref={profileRef} onKeyDown={handleProfileKeyDown} className="relative">
+              <button
+                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                aria-label="Account"
+                aria-expanded={isProfileOpen}
+                className="w-8 h-8 rounded-xs bg-surface-container-high overflow-hidden transition-all relative group"
+              >
                 <div className="w-full h-full bg-primary/20 group-hover:bg-primary/30 transition-colors flex items-center justify-center text-primary font-bold text-xs">
                   {user.username.substring(0, 2).toUpperCase()}
                 </div>
-              ) : (
-                <div className="w-full h-full bg-surface-container-highest flex items-center justify-center text-[#E5E2E1]/50 group-hover:text-primary transition-colors">
-                  <span className="material-symbols-outlined text-lg">person</span>
+              </button>
+
+              {isProfileOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-surface-container-high rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.4)] p-2 animate-in fade-in slide-in-from-top-2">
+                  <div className="px-4 py-3 mb-2 rounded-lg bg-surface-container-low">
+                    <p className="text-[10px] text-[#E5E2E1]/50 uppercase tracking-widest font-bold">Authenticated as</p>
+                    <p className="text-sm font-headline font-bold text-primary truncate">{user.username}</p>
+                  </div>
+                  <button
+                    onClick={() => { trackLogout(); logout(); }}
+                    className="w-full flex items-center gap-3 px-4 py-2 text-left text-xs font-bold text-[#E5E2E1]/70 hover:text-on-surface hover:bg-surface-bright rounded-xs transition-all"
+                  >
+                    <span className="material-symbols-outlined text-sm">logout</span>
+                    Logout
+                  </button>
                 </div>
               )}
-            </button>
-
-            {isProfileOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-surface-container-high rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.4)] p-2 animate-in fade-in slide-in-from-top-2">
-                {user ? (
-                  <>
-                    <div className="px-4 py-3 mb-2 rounded-lg bg-surface-container-low">
-                      <p className="text-[10px] text-[#E5E2E1]/50 uppercase tracking-widest font-bold">Authenticated as</p>
-                      <p className="text-sm font-headline font-bold text-primary truncate">{user.username}</p>
-                    </div>
-                    <button 
-                      onClick={() => { trackLogout(); logout(); }}
-                      className="w-full flex items-center gap-3 px-4 py-2 text-left text-xs font-bold text-[#E5E2E1]/70 hover:text-on-surface hover:bg-surface-bright rounded-xs transition-all"
-                    >
-                      <span className="material-symbols-outlined text-sm">logout</span>
-                      Logout
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <div className="px-4 py-3 mb-2 rounded-lg bg-surface-container-low">
-                      <p className="text-xs font-bold text-[#E5E2E1]">Guest Mode</p>
-                      <p className="text-[10px] text-[#E5E2E1]/50 leading-tight mt-1">Viewing default library. Connect your own Discogs for personalized insights.</p>
-                    </div>
-                    {/* A plain link: <Link> prefetches, which would start a Discogs login just by opening this menu */}
-                    <a
-                      href="/api/auth/login"
-                      className="flex items-center gap-3 px-4 py-3 text-left bg-primary hover:bg-primary/90 text-surface rounded-xs transition-all"
-                    >
-                      <span className="material-symbols-outlined text-sm font-bold">link</span>
-                      <span className="text-xs font-black uppercase tracking-wider">Connect Discogs</span>
-                    </a>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

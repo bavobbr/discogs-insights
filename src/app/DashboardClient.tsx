@@ -3,13 +3,15 @@
 import React, { Suspense, useEffect, useRef, useMemo, useState } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { AuthMessage } from '@/components/ui/AuthMessage';
+import { GuestIntro } from '@/components/ui/GuestIntro';
 import { CollectionSearch } from '@/components/ui/CollectionSearch';
 import { RecentGrid } from '@/components/ui/RecentGrid';
 import { trackCollectionLoadComplete } from '@/lib/analytics';
+import { DEMO_OWNER } from '@/lib/demo';
 import { NO_FILTER, filterCollection, filterOptions, isFiltering } from '@/lib/search';
 
 export function DashboardClient() {
-  const { releases, startSync, totalItems, isSyncing, progress, isAuthReady, collectionValue, masterYears } = useDiscogsSync();
+  const { releases, startSync, totalItems, isSyncing, progress, isAuthReady, user, collectionValue, masterYears } = useDiscogsSync();
   const [filter, setFilter] = useState(NO_FILTER);
 
   useEffect(() => {
@@ -57,9 +59,10 @@ export function DashboardClient() {
       <Suspense>
         <AuthMessage />
       </Suspense>
+      <GuestIntro />
 
       {/* Dashboard Header / Crate Digger Stats */}
-      <section className="mb-16">
+      <section id="collection" className="mb-16 scroll-mt-28">
         <div className="flex justify-between items-start mb-2">
           <span className="font-headline font-bold uppercase text-[10px] tracking-widest text-primary">CRATE DIGGER DASHBOARD</span>
         </div>
@@ -118,7 +121,7 @@ export function DashboardClient() {
         <div className="flex justify-between items-end mb-8">
           <div>
             <h2 className="font-headline font-black text-3xl sm:text-4xl lg:text-5xl uppercase tracking-tighter leading-none sm:leading-10 lg:leading-none">{isFiltering(filter) ? 'Search Results' : 'Recent Additions'}</h2>
-            <p className="font-body italic text-lg text-on-surface-variant mt-2">{isFiltering(filter) ? 'Pulled from your crates, newest first' : 'Freshly unboxed and cataloged in your rotation'}</p>
+            <p className="font-body italic text-lg text-on-surface-variant mt-2">{isFiltering(filter) ? 'Pulled from your crates, newest first' : `Freshly unboxed and cataloged in ${isAuthReady && !user ? `${DEMO_OWNER}'s` : 'your'} rotation`}</p>
           </div>
         </div>
 

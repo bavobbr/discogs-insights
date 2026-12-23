@@ -5,6 +5,8 @@ import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { DiscogsRelease } from '@/lib/discogs';
 import { TopAppBar, BottomNavBar } from '@/components/layout/Navigation';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
+import { DemoNote } from '@/components/ui/DemoNote';
+import { DEMO_OWNER } from '@/lib/demo';
 import { SharePersonaButton } from '@/components/ui/SharePersonaButton';
 import Image from 'next/image';
 import { pressable } from '@/lib/pressable';
@@ -129,13 +131,14 @@ export default function PersonaClient() {
         />
       )}
       <main className="pt-28 pb-32 px-6 max-w-5xl mx-auto space-y-16">
+        <DemoNote text={`This will be a portrait of ${DEMO_OWNER}'s collection.`} action="Get your own" />
 
         {/* Nothing goes to Gemini before this is answered */}
         {!hasAgreed && (
           <section className="grid md:grid-cols-12 md:items-end gap-10 md:gap-0 animate-in fade-in duration-500">
             <div className="md:col-span-7 space-y-6">
               <span className="font-label font-bold text-[10px] tracking-widest uppercase text-primary">Sonic Persona</span>
-              <h2 className="font-headline font-black text-5xl md:text-7xl uppercase tracking-tighter leading-none">Who do your records say you are?</h2>
+              <h2 className="font-headline font-black text-5xl md:text-7xl uppercase tracking-tighter leading-none">{user ? 'Who do your records say you are?' : `What do ${DEMO_OWNER}'s records say?`}</h2>
               <p className="font-body italic text-xl text-on-surface-variant leading-tight max-w-md">
                 An AI music critic reads {user ? 'your' : 'this demo'} collection, names its archetype and paints its portrait.
               </p>
@@ -154,7 +157,7 @@ export default function PersonaClient() {
                 disabled={!isCollectionReady}
                 className="w-full bg-linear-45 from-primary to-primary-container text-on-primary-fixed px-8 py-4 font-label font-black uppercase text-xs tracking-widest rounded-xs hover:brightness-110 transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {isCollectionReady ? 'Create my persona' : 'Loading the collection...'}
+                {!isCollectionReady ? 'Loading the collection...' : user ? 'Create my persona' : `Create ${DEMO_OWNER}'s persona`}
               </button>
             </div>
           </section>

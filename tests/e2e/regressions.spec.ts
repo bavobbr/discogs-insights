@@ -57,15 +57,14 @@ test('import ratio only counts records with a known country', async ({ page }) =
   await expect(page.getByText('IMPORT RATIO').locator('xpath=..')).toContainText(`${ratio}%`, { timeout: 40_000 });
 });
 
-test('opening the guest menu does not start a Discogs login', async ({ page, context }) => {
+test('showing the connect button does not start a Discogs login', async ({ page, context }) => {
   await context.clearCookies();
   // Answer the API here, so this does not share the guest rate limit with the guest mode test
   await page.route('**/api/discogs/**', (route) => route.fulfill({ status: 500, json: {} }));
   const logins: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/auth/login')) logins.push(r.url()); });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Account' }).click();
-  await page.getByRole('link', { name: 'Connect Discogs' }).hover();
+  await page.getByRole('banner').getByRole('link', { name: 'Connect Discogs' }).hover();
   await page.waitForTimeout(1000);
   expect(logins).toEqual([]);
 });

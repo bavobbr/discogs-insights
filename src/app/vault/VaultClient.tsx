@@ -6,6 +6,8 @@ import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { DiscogsRelease } from '@/lib/discogs';
 import { VaultPedestal } from '@/components/visualizations/VaultPedestal';
 import { RecordOverlay } from '@/components/ui/RecordOverlay';
+import { DemoNote } from '@/components/ui/DemoNote';
+import { DEMO_OWNER } from '@/lib/demo';
 import { toLightweight } from '@/components/ui/RecentGrid';
 import { ImprintAnalytics } from '@/components/analytics/ImprintAnalytics';
 import { pressable } from '@/lib/pressable';
@@ -100,6 +102,7 @@ export function VaultClient() {
 
   return (
     <main className="pt-28 pb-32 px-6 min-h-screen max-w-6xl mx-auto bg-[#090909] text-on-surface">
+      <DemoNote text={`These are ${DEMO_OWNER}'s grails.`} action="Find yours" />
       {/* Header */}
       <section className="mb-20 text-center">
         <span className="font-headline font-bold uppercase text-[10px] tracking-[0.5em] text-primary mb-4 block animate-in fade-in slide-in-from-bottom-4 duration-700">PRIVATE ARCHIVE</span>

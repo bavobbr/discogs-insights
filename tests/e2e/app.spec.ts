@@ -23,9 +23,7 @@ test.describe('guest mode', () => {
   test('guest sees the default library and can connect Discogs', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('main').getByText('SYNCED', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Account' }).click();
-    await expect(page.getByText('Guest Mode')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Connect Discogs' })).toHaveAttribute('href', '/api/auth/login');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Connect Discogs' })).toHaveAttribute('href', '/api/auth/login');
   });
 });
 

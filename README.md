@@ -28,7 +28,7 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 
 ### 🔐 Multi-User Authentication (OAuth 1.0a)
 - Users can **Connect their own Discogs account** via OAuth 1.0a to view personalized collection insights.
-- A **Guest / Demo Mode** (backed by a pre-configured Personal Access Token) is available immediately without login.
+- A **Guest / Demo Mode** (backed by a pre-configured Personal Access Token) is available immediately without login. Every page tells guests whose records they are looking at, and logging in leads back to the page it was started from. The name shown is `DEMO_OWNER` in `src/lib/demo.ts`: change it together with `DISCOGS_USERNAME`.
 - Auth sessions are stored in secure **HTTP-only cookies** — tokens never reach the client. Every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs.
 - A login that was cancelled, failed or revoked on Discogs returns to the guest view with a message.
 - The nav bar shows the authenticated username and allows one-click logout.
