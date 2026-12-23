@@ -15,24 +15,31 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 | **Language** | [TypeScript](https://www.typescriptlang.org/) |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) (theme in `src/app/globals.css`) |
 | **Data Source** | [Discogs API](https://www.discogs.com/developers) |
-| **Auth** | Discogs OAuth 1.0a |
+| **Auth** | None needed for public collections, Discogs OAuth 1.0a for private ones |
 | **Deployment** | [Vercel](https://vercel.com) |
-| **Analytics** | [Vercel Analytics](https://vercel.com/analytics) |
+| **Analytics** | [Vercel Analytics](https://vercel.com/analytics), Google Analytics |
 | **Tooling** | ESLint, PostCSS, [Playwright](https://playwright.dev/) |
 | **Generative AI** | [Google Gemini 3.5 Flash-Lite / gemini-3.1-flash-lite-image](https://ai.google.dev/) (Text & Images) |
-| **Storage** | [Vercel KV](https://vercel.com/storage/kv) (personas) · [Vercel Blob](https://vercel.com/storage/blob) (images) |
+| **Storage** | [Vercel KV](https://vercel.com/storage/kv) (shared cache, rate limits, personas) · [Vercel Blob](https://vercel.com/storage/blob) (images) |
 
 ---
 
 ## ✨ Features
 
-### 🔐 Multi-User Authentication (OAuth 1.0a)
-- **A username is enough** for collections that are public on Discogs. They are read with the site's own token, so there is no access to anyone's account; only the name is kept, in an HTTP-only cookie.
-- **Private collections need a login** via OAuth 1.0a. Discogs has no read-only login: it always gives full access. The app only reads, and says so where people log in. After logging out it links to the page on Discogs where the access can be removed.
-- A **Guest / Demo Mode** (backed by a pre-configured Personal Access Token) is available immediately without login. Every page tells guests whose records they are looking at, and seeing your own leads back to the page it was started from. The name shown is `DEMO_OWNER` in `src/lib/demo.ts`: change it together with `DISCOGS_USERNAME`.
-- Auth sessions are stored in secure **HTTP-only cookies** — tokens never reach the client. Every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs.
-- A login that was cancelled, failed or revoked on Discogs returns to the guest view with a message.
-- The nav bar shows the authenticated username and allows one-click logout.
+### 🔐 Your Own Collection
+Three ways in. `/api/auth/me` tells the browser which one applies.
+
+| | Whose records | How Discogs is asked | What is kept |
+|---|---|---|---|
+| **Demo** | The collection of `DISCOGS_USERNAME` | The site's own token | Nothing |
+| **Username** | Anyone whose collection is public on Discogs | The site's own token | The name, in an HTTP-only cookie |
+| **Login** | The user's own, also when it is private | The user's OAuth 1.0a token | The token, in an HTTP-only cookie |
+
+- **Username first**: it is the way in we offer first, because it needs no access to anyone's account. A name that is misspelled, private or has no records is explained where it was typed.
+- **Honest about the login**: Discogs has no read-only login, it always gives full access. The app only reads, and says so where people log in. After logging out it links to the page on Discogs where the access can be removed.
+- **Clearly a demo**: every page tells guests whose records they are looking at. Seeing your own leads back to the page you were on. The name shown is `DEMO_OWNER` in `src/lib/demo.ts`: change it together with `DISCOGS_USERNAME`.
+- **Long logins**: every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs. Tokens never reach the browser's JavaScript.
+- A login that was cancelled, failed or revoked, or a collection that is no longer public, returns to the demo with a message.
 
 ### ⚡ Pulse Sync Engine
 - A custom background synchronization engine that **batch-fetches** your Discogs collection in real-time with live progress tracking in the nav bar.
@@ -46,11 +53,11 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 
 ### 🗄️ The Vault
 A dedicated analytics page for deep-diving into the most significant records in your collection:
-- **Collection Total** — What the collection is worth in Near Mint, with the range from Very Good Plus to Mint: Discogs' price suggestions of every record, added up. It needs no login, so it works for public collections too. Discogs' own estimate is not used: it is only for the owner.
+- **Collection Total** — What the collection is worth in Near Mint, with the range from Very Good Plus to Mint: Discogs' price suggestions of every copy, added up. It works without a login. Discogs' own estimate is not used, because only the owner can see it.
 - **The Grails** — Your highest-value records by Near Mint price, with the cheapest copy for sale below it, ranked in a premium pedestal layout.
 - **Most Coveted** — Records with the highest want/have community ratio.
 - **Hidden Gems** — Personal 5-star favorites that are rare in the wild (low "have" count).
-- **Archive Integrity Meter** — Live progress bar tracking how many records have been deep-scanned.
+- **Archive Integrity Meter** — Live progress bar tracking how many records have been deep-scanned. Each record takes two requests (details and prices), so a first scan of 500 records takes about 20 minutes. The page fills in along the way.
 
 ### 🎨 Sonic Persona (AI Insights)
 An immersive, AI-driven analysis of your musical "soul" based on your latest record acquisitions:
@@ -87,7 +94,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 - Smooth scroll-to-load, no "load more" button needed.
 
 ### 🎛️ Interactive Overlays
-- **Record Detail Overlay**: In-depth release information, community stats, and pricing.
+- **Record Detail Overlay**: In-depth release information, with the Mint and Near Mint price and the cheapest copy for sale.
 - **Crate Digging Overlay**: An immersive 3D flip-card experience to browse records by decade.
 
 ---
@@ -100,15 +107,18 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 └── src/
     ├── app/                # Next.js App Router pages and layouts
     │   ├── api/
-    │   │   ├── auth/       # OAuth 1.0a routes (login, callback, logout, me)
+    │   │   ├── auth/       # OAuth 1.0a routes (login, callback, logout, me) and username, for public collections
     │   │   ├── discogs/
-    │   │   │   ├── master/             # Master release year lookup
-    │   │   │   ├── release/[id]/       # Single release detail
-    │   │   │   ├── price/          # What a release is worth per condition
+    │   │   │   ├── cached/             # Bulk lookup in the server cache
+    │   │   │   ├── master/[id]/        # Master release year lookup
+    │   │   │   ├── price/[id]/         # What a release is worth per condition
+    │   │   │   ├── release/[id]/       # Want/have, country and cheapest copy for sale
     │   │   │   └── sync/               # Collection sync endpoint
+    │   │   ├── og/         # Share images
     │   │   └── persona/
     │   │       ├── route.ts            # AI text persona generation (Gemini 3.5 Flash-Lite)
     │   │       └── images/             # AI avatar image generation (gemini-3.1-flash-lite-image)
+    │   ├── artists/        # "Top Artists" ranking page
     │   ├── decades/        # "Decade Heatmap" visualization page
     │   ├── then-and-now/   # "Then & Now" taste and time travel page
     │   ├── genre/          # "Genre Matrix" drill-down page
@@ -121,16 +131,21 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     ├── components/         # Reusable React components
     │   ├── analytics/      # Analytics sections (ImprintAnalytics)
     │   ├── layout/         # Navigation (TopAppBar, BottomNavBar)
-    │   ├── ui/             # Interactive elements (Overlays, Cards, Grids)
-    │   └── visualizations/ # Data viz (DecadeHeatmap, GenreStyleMatrix, VaultPedestal)
+    │   ├── ui/             # Interactive elements (Overlays, Cards, Grids, ConnectForm, DemoNote)
+    │   └── visualizations/ # Data viz (DecadeHeatmap, GenreStyleMatrix, TasteShift, VaultPedestal)
     │
     ├── context/
-    │   └── DiscogsSyncContext.tsx  # Global sync engine, OAuth user state, vault metadata
+    │   └── DiscogsSyncContext.tsx  # Global sync engine, whose collection it is, vault details and prices
     │
     └── lib/
         ├── discogs.ts            # Discogs API wrapper and data processing
         ├── timeline.ts           # Taste per year, reissue gaps and anniversaries (Then & Now)
+        ├── search.ts             # Search and filters on the homepage
+        ├── session.ts            # Who is visiting: the login or username cookie
+        ├── demo.ts               # Name of the demo's owner, and where to return after connecting
         ├── oauth.ts              # OAuth 1.0a helpers (request/access token, identity)
+        ├── accountCurrency.ts    # Currency of the cheapest copy for sale, per account
+        ├── analytics.ts          # Google Analytics events, without personal data
         ├── cachePolicy.ts        # Maximum age of every kind of Discogs data, for browser and server
         ├── browserCache.ts       # What the browser remembers between visits (localStorage)
         ├── discogsCache.ts       # Server cache shared by all visitors (KV)
@@ -165,11 +180,11 @@ Discogs enforces a hard limit of ~60 requests/minute. The app handles this with 
 | Layer | Location | Mechanism |
 |-------|----------|-----------|
 | **Client queue** (`clientRateLimiter.ts`) | Browser | A tab-scoped FIFO queue. Every Discogs fetch call goes through `enqueueDiscogsRequest`, which spaces requests at a minimum 1200ms interval. This is the primary pacing mechanism. |
-| **Server guard** (`rateLimiter.ts`) | API routes | A fast-fail check — never sleeps. If a request arrives before the interval has elapsed, it throws `RateLimitError` and the route returns HTTP 429 with a `retryAfterMs` body. The client queue catches this and retries after the suggested delay. |
+| **Server guard** (`rateLimiter.ts`) | API routes | A fast-fail check — never sleeps. Every account has one turn per second. A request that comes while the turn is taken throws `RateLimitError`, and the route returns HTTP 429 with a `retryAfterMs` body. The client queue catches this and retries after the suggested delay. |
 
-Each logged-in user has their own limit. The demo and everyone who only gave a username share one, because those requests use the site's own token.
+Each logged-in user has their own limit. Requests with the site's own token share one: everything for the demo and for people who only gave a username, and the prices per condition for everyone. When several of them scan at once, they wait their turn, so a scan takes longer.
 
-In production the server guard persists last-request timestamps in **Vercel KV** so the state is shared across serverless function instances. In local dev it falls back to a `globalThis` Map.
+In production the server guard keeps the turns in **Vercel KV**, so they are shared across serverless function instances. Taking a turn is a single `SET … NX PX` command: with a separate read and write, requests that arrive together would all find the turn free. In local dev it falls back to a `globalThis` Map.
 
 When Discogs itself answers 429, the server passes that on the same way, and the client waits and retries (up to 25 attempts). Answers from the server cache cost no Discogs request, so the client does not space those out.
 
@@ -188,9 +203,10 @@ Discogs data is cached in two places. `cachePolicy.ts` sets how old it may get, 
 
 Six hours is the limit in the [Discogs API terms](https://support.discogs.com/hc/en-us/articles/360009334593). Release years are a deliberate exception: they practically never change.
 
-- **Bulk lookup**: `/api/discogs/cached` returns up to 100 cached releases or masters per request and never calls Discogs. Only what is missing goes through the rate-limited queue.
+- **Bulk lookup**: `/api/discogs/cached` returns up to 100 cached releases, prices or masters per request and never calls Discogs. Only what is missing goes through the rate-limited queue.
 - **Change check**: the collection is fetched newest first. If page 1 and the total count explain the difference with the stored copy, nothing else is downloaded.
 - **Consistent pages**: cached guest pages belong to the page 1 they were fetched with and expire together. If the collection changes during a download, it starts over once.
+- **How far sharing goes**: details and prices belong to one pressing, and collectors rarely own the same one. The shared cache makes the demo and repeated visits fast, but a new visitor's vault mostly has to be looked up.
 - **Only successes are cached**: a failed request is tried again on the next visit.
 - Next.js' own fetch cache is not used, and in local development (no KV) only the browser cache is active.
 
@@ -211,7 +227,7 @@ Route handlers import only from `personaStorage.ts` — no direct `fs`, `kv`, or
 
 ### Sonic Persona Generation Pipeline
 
-1. **POST `/api/persona`** — sends a shuffled 500-record snapshot to **Gemini 3.5 Flash-Lite** with a `thinkingBudget` of 1500 tokens. Returns the text persona (title, description, micro-scenes, signature record) immediately and saves a partial result to storage.
+1. **POST `/api/persona`** — sends the 300 newest records, shuffled, to **Gemini 3.5 Flash-Lite** with a `thinkingBudget` of 1500 tokens. Returns the text persona (title, description, micro-scenes, signature record) immediately and saves a partial result to storage.
 2. **POST `/api/persona/images`** — reads the saved `malePrompt`/`femalePrompt` from storage and calls **gemini-3.1-flash-lite-image** in parallel for both avatars. Each generation gets two attempts: first with the AI-generated prompt, then with a minimal safe fallback prompt if the first is refused. Images are stored via `writePersonaImage` and the final record is updated in storage.
 
 ---
@@ -233,7 +249,7 @@ Create a `.env.local` file in the project root:
 DISCOGS_PAT=your_personal_access_token_here
 DISCOGS_USERNAME=your_discogs_username
 
-# --- Multi-User OAuth (required for "Connect Discogs" feature) ---
+# --- OAuth (required for "Log in with Discogs", for private collections) ---
 DISCOGS_CONSUMER_KEY=your_app_consumer_key
 DISCOGS_CONSUMER_SECRET=your_app_consumer_secret
 DISCOGS_CALLBACK_URL=http://localhost:3000/api/auth/callback
@@ -252,7 +268,7 @@ BLOB_READ_WRITE_TOKEN=your_blob_read_write_token
 DEV_LIMIT=500  # Cap the number of records fetched during sync (useful for development)
 ```
 
-- **PAT**: Obtain from [Discogs Developer Settings](https://www.discogs.com/settings/developers).
+- **PAT**: Obtain from [Discogs Developer Settings](https://www.discogs.com/settings/developers). Use an account with seller settings filled in: Discogs gives price suggestions only to those, in the currency they sell in. The demo collection must be public or belong to this account.
 - **OAuth credentials**: Register an application at [discogs.com/settings/developers](https://www.discogs.com/settings/developers) to get a Consumer Key/Secret.
 
 ### 3. Run the Development Server
@@ -273,13 +289,13 @@ Set the following environment variables in your **Vercel project settings**:
 
 | Variable | Description |
 |----------|-------------|
-| `DISCOGS_PAT` | Personal Access Token for the demo/guest account |
-| `DISCOGS_USERNAME` | Discogs username for the demo/guest account |
+| `DISCOGS_PAT` | The site's own Personal Access Token: for the demo, public collections and all price suggestions |
+| `DISCOGS_USERNAME` | Discogs username of that account; its collection is the demo |
 | `DISCOGS_CONSUMER_KEY` | OAuth app consumer key |
 | `DISCOGS_CONSUMER_SECRET` | OAuth app consumer secret |
 | `DISCOGS_CALLBACK_URL` | Production callback URL, e.g. `https://vinyl-pulse.app/api/auth/callback` |
 | `GEMINI_KEY` | Google AI Studio API key (for Sonic Persona text + image generation) |
-| `KV_REST_API_URL` | Vercel KV REST endpoint — used for rate limiting state and persona JSON storage |
+| `KV_REST_API_URL` | Vercel KV REST endpoint — used for the shared cache, rate limiting state and persona JSON storage |
 | `KV_REST_API_TOKEN` | Vercel KV auth token (provisioned automatically when you add a KV store to your project) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob token — used to store persona avatar images on the CDN |
 | `DEV_LIMIT` | *(Optional)* Cap collection size for performance testing |

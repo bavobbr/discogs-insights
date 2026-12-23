@@ -1,4 +1,4 @@
-# Building Vinyl Pulse: Interface-Driven Development and Six Hard API Problems
+# Building Vinyl Pulse: Interface-Driven Development and Eight Hard API Problems
 
 > Designing the UI before writing a single line of backend code: using Google Stitch and the Antigravity IDE
 
@@ -107,26 +107,29 @@ Once the UI is in place, the Discogs integration introduces a set of genuine arc
 
 ---
 
-### 1. Server-Side Rate Limiting Across Concurrent Requests
+### 1. Rate Limiting Across Concurrent Requests
 
-Discogs enforces ~60 requests per minute per user in a sliding window. The naive assumption is that you can manage this with client-side delays but in a Next.js app, multiple concurrent route handlers can each independently fire API calls, completely unaware of each other.
+Discogs allows about 60 requests per minute. The naive assumption is that you can manage this with client-side delays, but two tabs or two visitors know nothing about each other. The next idea, a queue on the server, does not work on a serverless platform like Vercel either: every function instance has its own memory, and a function that waits in line costs money while doing nothing.
 
-The architectural solution is a **module-level, per-user request queue** running on the server. All Discogs API calls funnel through a single queue per user identity, which drains at a safe 1.2-second cadence regardless of how many concurrent route handlers are active. Module-level state in Node.js persists across requests within the same process, making this pattern both simple and effective.
+The solution splits the job. **The browser waits, the server only says yes or no.**
+
+- **In the browser**, a single queue spaces all Discogs calls 1.2 seconds apart.
+- **On the server**, every Discogs account has one turn per second. A request that comes while the turn is taken is refused at once, with the time to wait. The browser then tries again, up to 25 times.
 
 ```mermaid
 flowchart TD
-    A["Route Handler (user A)"] --> Q["Server-Side Queue per user identity"]
-    B["Route Handler (user A)"] --> Q
-    C["Route Handler (user B)"] --> R["Server-Side Queue per user identity"]
-    Q --> |"1 req/1.2s"| API["Discogs API"]
-    R --> |"1 req/1.2s"| API
+    A["Browser queue (visitor A)"] --> G{"Is the turn free?"}
+    B["Browser queue (visitor B)"] --> G
+    G --> |"Yes: take it for 1 second"| API["Discogs API"]
+    G --> |"No: 429, try again in 1 second"| W["Browser waits"]
+    W --> G
 
-    style Q fill:#1a1a1a,color:#E5E2E1
-    style R fill:#1a1a1a,color:#E5E2E1
+    style G fill:#FF4F00,color:#000
+    style W fill:#1a1a1a,color:#E5E2E1
     style API fill:#1a1a1a,color:#E5E2E1
 ```
 
-> **Note** This pattern works on a single server or standard (in this case Vercel) deployment. If you scale to multiple instances with no shared memory, you will need a centralised queue backed by Redis or equivalent.
+The turns live in Redis, so all instances see the same ones. The first version had a classic mistake: it read the time of the last request, and then wrote the new one. In a simulation with seven visitors, a quarter of the requests slipped through together, because they all read before anyone wrote. Taking a turn is now a single Redis command that only succeeds if nobody has it (`SET … NX PX 1000`).
 
 ---
 
@@ -184,9 +187,9 @@ The architectural fix has two parts:
 
 ### 4. OAuth Session Transitions With Stale Client Cache
 
-The app runs in two modes simultaneously: a guest/demo mode (Personal Access Token, default collection) and a logged-in mode (OAuth, personal collection). The hard problem: when a user authenticates after browsing as a guest, the client-side cache contains the wrong user's data.
+The app runs in three modes simultaneously: a demo mode (Personal Access Token, default collection), a username mode (the same token, someone's public collection, see problem 7) and a logged-in mode (OAuth, personal collection). The hard problem: when a user switches to their own collection after browsing the demo, the client-side cache contains the wrong user's data.
 
-The solution is a **session fingerprint check on every mount**. The client calls a `/api/auth/me` endpoint to get the server's authoritative identity, compares it against a stored username fingerprint in `localStorage`, and wipes the cached collection if there is any mismatch. Release details and original years are the same for everyone, so those stay.
+The solution is a **session fingerprint check on every mount**. The client calls a `/api/auth/me` endpoint to get the server's authoritative identity, compares it against a stored username fingerprint in `localStorage`, and wipes the cached collection if there is any mismatch. The cheapest prices go too, because Discogs gives them in the currency of whoever asks. Price suggestions and original years are the same for everyone, so those stay.
 
 ```mermaid
 sequenceDiagram
@@ -232,9 +235,9 @@ Master records are cached at the server level for 30 days. Original release year
 
 ### 6. One Request Per Record, No Batching — Streaming the Results
 
-The Vault page ranks the collection by market value: highest-priced records first, with community want/have ratios and current marketplace prices. All of this requires hitting `/releases/{id}`, one call per record, no batch endpoint available.
+The Vault page ranks the collection by market value: highest-priced records first, with community want/have ratios and current marketplace prices. That takes two calls per record, `/releases/{id}` and `/marketplace/price_suggestions/{id}`, and there is no batch endpoint for either.
 
-For 300 records at 1.2 seconds each (enforced by the rate limiter queue), this is a six-minute operation. The architectural response is to treat this as a **streaming problem**.
+For 300 records at 1.2 seconds per call (the pace of the browser queue), this is a twelve-minute operation. The architectural response is to treat this as a **streaming problem**.
 
 ```mermaid
 sequenceDiagram
@@ -245,7 +248,9 @@ sequenceDiagram
     UI->>Ctx: Mount — show partial rankings
     loop For each record ID in collection
         Ctx->>API: GET /api/discogs/release/:id
-        API-->>Ctx: Details (price, community stats)
+        API-->>Ctx: Details (cheapest copy, community stats)
+        Ctx->>API: GET /api/discogs/price/:id
+        API-->>Ctx: Value per condition
         Ctx-->>UI: State update (ranking adjusts live)
         Note over UI: Component fills in: price + ratio + rating
     end
@@ -256,13 +261,36 @@ Each result is written to shared React context state the moment it arrives. Comp
 
 A subtle **Archive Integrity Meter** a progress bar embedded in the page header with a shimmer animation while active communicates the scan progress without blocking interaction. A floating toast mirrors this for users who have scrolled past the header. On return visits, the per-record skip guard means already-cached records are counted but not re-fetched, completing the scan in seconds.
 
+---
+
+### 7. A Login That Cannot Be Read-Only
+
+The app only reads, and said so. But Discogs' OAuth has no permission levels: whoever approves an app gives it full access to their account, including their inventory and orders. "Read-only" was a promise that nobody could check. That is a lot to ask from someone who sells on Discogs, in return for some charts.
+
+The way out was to **stop asking for access**. A collection that is public on Discogs can be read with the site's own token, so a username is enough. The login remains for private collections, and says plainly what it gives away.
+
+That one change touched more than the login screen:
+
+- **Identity became two questions.** "Whose collection is this?" and "Who is asking Discogs?" used to have the same answer. Now they differ, and the rate limit and currency follow the second one.
+- **The rate limit is shared.** Everyone without a login draws from the same 60 requests per minute. Visitors who are refused wait a slightly random time, or they would all come back at the same moment and be refused together again.
+- **Some data is only for the owner.** Discogs' estimate of a collection's value is refused for anyone else, so the app calculates its own (see problem 8).
+
+---
+
+### 8. The Cheapest Price Is Not the Value
+
+The Vault first ranked records by the cheapest copy for sale, because that number was already in the release details. In a sample of 20 records it turned out wrong in every direction: *Atom Heart Mother* counted for €1.50, while a Near Mint copy is worth about €87. Other records came out too high because only one expensive copy was for sale, or had no price because nobody was selling.
+
+Discogs' **price suggestions per condition** had an answer for all 20. The Vault now uses the Near Mint price, and shows the range from Very Good Plus to Mint, because the app does not know the condition of anyone's copy. In the sample, the steps between conditions were fixed percentages, so one condition is enough for ranking.
+
+One catch: Discogs only gives suggestions to accounts with seller settings. That is why the server always asks as the site's own account, even for people who are logged in. An empty answer for them would look the same as "this record has no price".
 
 ---
 
 
-## The Thread Connecting All Six
+## The Thread Connecting All Eight
 
-These six problems don't exist in isolation. The **rate limiter** controls the cadence of the vault scan. The **vault scan** fires one-per-record because there is no batch endpoint. Each result **streams into shared state**, immediately updating the UI. The **session fingerprint** ensures the cache belongs to the right user. The **data scrubbing** from problem 3 is what makes caching hundreds of per-record responses feasible in the browser at all. And the **master year enrichment** from problem 5 runs on the same pipeline and rate limiter as the vault scan.
+These eight problems don't exist in isolation. The **rate limiter** controls the cadence of the vault scan. The **vault scan** goes record by record because there is no batch endpoint. Each result **streams into shared state**, immediately updating the UI. The **session fingerprint** ensures the cache belongs to the right user. The **data scrubbing** from problem 3 is what makes caching hundreds of per-record responses feasible in the browser at all. And the **master year enrichment** from problem 5 runs on the same pipeline and rate limiter as the vault scan.
 
 
 ```mermaid
