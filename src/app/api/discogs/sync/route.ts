@@ -35,7 +35,10 @@ export async function GET(request: NextRequest) {
     if (isFinite(devLimit)) {
       const alreadyFetched = (page - 1) * perPage;
       const remaining = devLimit - alreadyFetched;
-      data.pagination.items = Math.min(data.pagination.items, devLimit);
+      if (data.pagination.items > devLimit) {
+        data.sizeOnDiscogs = data.pagination.items;
+        data.pagination.items = devLimit;
+      }
 
       if (remaining <= 0) {
         // Entire limit already satisfied by previous pages — return empty to stop the loop

@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const APP_PORT = 3100;
 const CACHED_APP_PORT = 3101;
+const LIMITED_APP_PORT = 3102;
 const MOCK_PORT = 4010;
 const MOCK_URL = `http://127.0.0.1:${MOCK_PORT}`;
 
@@ -61,6 +62,12 @@ export default defineConfig({
         KV_REST_API_URL: `${MOCK_URL}/kv`,
         KV_REST_API_TOKEN: 'mock-token',
       },
+    },
+    // The same build with a limit on the size of a collection (see large-collection.spec.ts)
+    {
+      command: `npm run start -- -p ${LIMITED_APP_PORT}`,
+      wait: { stdout: /Ready in/ },
+      env: { ...appEnv, DEV_LIMIT: '4' },
     },
   ],
 });

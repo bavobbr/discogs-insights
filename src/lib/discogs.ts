@@ -92,6 +92,7 @@ export interface CollectionResponse {
     };
   };
   releases: DiscogsRelease[];
+  sizeOnDiscogs?: number; // only when the collection is cut off (DEV_LIMIT); pagination.items is then the limit
   fetchedAt: number; // when this came from Discogs; for page 1 also the name of its cache generation
 }
 

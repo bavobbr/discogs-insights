@@ -5,6 +5,7 @@ import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { analyzeDecades } from '@/lib/discogs';
 import { DecadeHeatmap } from '@/components/visualizations/DecadeHeatmap';
 import { DemoNote } from '@/components/ui/DemoNote';
+import { PartialNote } from '@/components/ui/PartialNote';
 import { DEMO_OWNER } from '@/lib/demo';
 
 export function DecadesClient() {
@@ -51,6 +52,7 @@ export function DecadesClient() {
   return (
     <main className="pt-28 pb-32 px-6 min-h-screen max-w-6xl mx-auto">
       <DemoNote text={`These are ${DEMO_OWNER}'s decades.`} action="Find your golden era" />
+      <PartialNote />
       {/* Header Section */}
       <section className="mb-16">
         <div className="flex justify-between items-end">

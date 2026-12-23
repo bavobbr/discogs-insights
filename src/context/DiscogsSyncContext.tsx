@@ -21,6 +21,8 @@ interface DiscogsSyncContextType {
   isSyncing: boolean;
   progress: number; // 0 to 100
   totalItems: number;
+  /** More than totalItems when the collection is too large to show completely. */
+  sizeOnDiscogs: number;
   syncedCount: number;
   vaultMetadata: Record<number, ReleaseDetails>;
   /** Only for records that need one, see value.ts. */
@@ -147,6 +149,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
   const [isSyncing, setIsSyncing] = useState(false);
   const [downloadedCount, setDownloadedCount] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+  const [sizeOnDiscogs, setSizeOnDiscogs] = useState(0);
   const [vaultMetadata, setVaultMetadata] = useState<Record<number, ReleaseDetails>>({});
   const [vaultPrices, setVaultPrices] = useState<Record<number, PriceSuggestion>>({});
   const [isSyncingVault, setIsSyncingVault] = useState(false);
@@ -260,6 +263,10 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
     const known = collectionRef.current;
     const isKnown = !force && known.releases.length > 0 && isFresh(known.fetchedAt, MAX_AGE.collection);
+    const setSizes = ({ pagination, sizeOnDiscogs }: CollectionResponse) => {
+      setTotalItems(pagination.items);
+      setSizeOnDiscogs(sizeOnDiscogs ?? pagination.items);
+    };
     const beginDownload = () => {
       setDownloadedCount(0);
       setIsSyncing(true);
@@ -270,7 +277,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
       let first = await fetchCollectionPage(1, { force });
       if (isOutdated()) return;
-      setTotalItems(first.pagination.items);
+      setSizes(first);
 
       const merged = isKnown ? mergeNewest(known.releases, first) : null;
       if (merged) {
@@ -288,7 +295,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
         let result = await downloadCollection(first, onProgress);
         if (!result.isConsistent && !isOutdated()) {
           first = await fetchCollectionPage(1, { force: true });
-          setTotalItems(first.pagination.items);
+          setSizes(first);
           result = await downloadCollection(first, onProgress);
         }
         if (isOutdated()) return;
@@ -355,6 +362,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
       isSyncing,
       progress,
       totalItems,
+      sizeOnDiscogs,
       syncedCount,
       vaultMetadata,
       vaultPrices,

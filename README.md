@@ -270,7 +270,7 @@ KV_REST_API_TOKEN=your_kv_rest_api_token
 BLOB_READ_WRITE_TOKEN=your_blob_read_write_token
 
 # --- Optional ---
-DEV_LIMIT=500  # Cap the number of records fetched during sync (useful for development)
+DEV_LIMIT=500  # Show only the newest records of a collection, up to this many
 ```
 
 - **PAT**: Obtain from [Discogs Developer Settings](https://www.discogs.com/settings/developers). Use an account with seller settings filled in: Discogs gives price suggestions only to those, in the currency they sell in. That should be euros: prices in any other currency cannot be compared with the €30 limit, so they are not checked. For the same reason, prices are not checked for people who log in with an account in another currency. The demo collection must be public or belong to this account.
@@ -303,7 +303,7 @@ Set the following environment variables in your **Vercel project settings**:
 | `KV_REST_API_URL` | Vercel KV REST endpoint — used for the shared cache, rate limiting state and persona JSON storage |
 | `KV_REST_API_TOKEN` | Vercel KV auth token (provisioned automatically when you add a KV store to your project) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob token — used to store persona avatar images on the CDN |
-| `DEV_LIMIT` | *(Optional)* Cap collection size for performance testing |
+| `DEV_LIMIT` | *(Optional)* The most records to show of a collection, newest first. The pages say so when a collection is cut off. Handy in development, and useful in production too: a browser can store about 3,500 records with their details, and a first scan takes over an hour from about 3,000. |
 
 > **Important**: Remember to add your production callback URL (`https://your-app.vercel.app/api/auth/callback`) to your Discogs application's allowed callback URLs in the developer settings.
 

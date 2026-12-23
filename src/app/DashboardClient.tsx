@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useRef, useMemo, useState } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { AuthMessage } from '@/components/ui/AuthMessage';
 import { GuestIntro } from '@/components/ui/GuestIntro';
+import { PartialNote } from '@/components/ui/PartialNote';
 import { CollectionSearch } from '@/components/ui/CollectionSearch';
 import { RecentGrid } from '@/components/ui/RecentGrid';
 import { trackCollectionLoadComplete } from '@/lib/analytics';
@@ -60,6 +61,7 @@ export function DashboardClient() {
         <AuthMessage />
       </Suspense>
       <GuestIntro />
+      <PartialNote />
 
       {/* Dashboard Header / Crate Digger Stats */}
       <section id="collection" className="mb-16 scroll-mt-28">

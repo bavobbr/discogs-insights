@@ -6,6 +6,7 @@ import { analyzeGenres, getTopVibrations, VibrationItem, DiscogsRelease } from '
 import { GenreStyleMatrix } from '@/components/visualizations/GenreStyleMatrix';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
 import { DemoNote } from '@/components/ui/DemoNote';
+import { PartialNote } from '@/components/ui/PartialNote';
 import { DEMO_OWNER } from '@/lib/demo';
 
 const STAT_INFO = {
@@ -138,6 +139,7 @@ export function GenreClient() {
   return (
     <main className="pt-28 pb-32 px-4 md:px-12 min-h-screen max-w-6xl mx-auto">
       <DemoNote text={`You are looking at ${DEMO_OWNER}'s crates.`} action="See what yours are made of" />
+      <PartialNote />
 
       {/* Header Section */}
       <section className="mb-12">

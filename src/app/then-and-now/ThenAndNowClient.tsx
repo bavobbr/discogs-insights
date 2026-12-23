@@ -10,6 +10,7 @@ import { TimeTravellers } from '@/components/visualizations/TimeTravellers';
 import { Anniversaries } from '@/components/visualizations/Anniversaries';
 import { CrateDiggingOverlay } from '@/components/ui/CrateDiggingOverlay';
 import { DemoNote } from '@/components/ui/DemoNote';
+import { PartialNote } from '@/components/ui/PartialNote';
 import { DEMO_OWNER } from '@/lib/demo';
 import { RecordOverlay } from '@/components/ui/RecordOverlay';
 import { toLightweight } from '@/components/ui/RecentGrid';
@@ -42,6 +43,7 @@ export function ThenAndNowClient() {
   return (
     <main className="pt-28 pb-32 px-6 min-h-screen max-w-6xl mx-auto">
       <DemoNote text={`You are looking at ${DEMO_OWNER}'s crates.`} action="See how your taste shifted" />
+      <PartialNote />
       <section className="mb-12">
         <span className="font-headline font-bold uppercase text-[10px] tracking-widest text-primary mb-2 block">TIME MACHINE</span>
         <h2 className="text-5xl lg:text-7xl font-black font-headline tracking-tighter uppercase leading-none">Then & Now</h2>
