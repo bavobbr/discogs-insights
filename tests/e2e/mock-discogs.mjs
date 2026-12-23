@@ -1,6 +1,6 @@
 /** Stand-in for api.discogs.com. Started by playwright.config.ts. */
 import { createServer } from 'node:http';
-import { PAGE_SIZE, RECORDS, nearMint } from './collection.mjs';
+import { PAGE_SIZE, RECORDS, SUGGESTED } from './collection.mjs';
 import { handleKv } from './mock-kv.mjs';
 
 const PORT = Number(process.env.MOCK_DISCOGS_PORT);
@@ -61,13 +61,13 @@ function respond(path, url) {
       community: { have: r.have, want: r.want, rating: { count: 10, average: 4.5 } },
     };
   }
-  if ((m = path.match(/^\/users\/([^/]+)$/))) return { username: m[1], curr_abbr: m[1].startsWith('dollar') ? 'USD' : 'GBP' };
+  if ((m = path.match(/^\/users\/([^/]+)$/))) return { username: m[1], curr_abbr: m[1].startsWith('pound') ? 'GBP' : 'EUR' };
   if ((m = path.match(/^\/marketplace\/price_suggestions\/(\d+)$/))) {
-    const value = nearMint(Number(m[1]));
+    const value = SUGGESTED[Number(m[1])];
+    if (value === undefined) return undefined;
     return value ? {
-      'Mint (M)': { currency: 'EUR', value: value * 1.25 },
-      'Near Mint (NM or M-)': { currency: 'EUR', value },
-      'Very Good Plus (VG+)': { currency: 'EUR', value: value * 0.75 },
+      'Very Good Plus (VG+)': { currency: 'EUR', value: value.veryGoodPlus },
+      'Very Good (VG)': { currency: 'EUR', value: value.veryGood },
       'Poor (P)': { currency: 'EUR', value: 1 },
     } : {};
   }

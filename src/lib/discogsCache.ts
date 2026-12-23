@@ -74,7 +74,7 @@ export async function writeReleaseDetails(details: ReleaseDetails): Promise<void
   await write(`release:${details.currency}:${details.id}`, details, MAX_AGE.releaseDetails);
 }
 
-// ─── Prices: what a release is worth ──────────────────────────────────────────
+// ─── Prices: Discogs' suggestions ─────────────────────────────────────────────
 
 export async function readPriceSuggestions(ids: number[]): Promise<Record<number, PriceSuggestion>> {
   const found = await readMany<PriceSuggestion>(ids.map(id => `price:${id}`));

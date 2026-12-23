@@ -9,6 +9,7 @@ import {
 } from '@/lib/browserCache';
 import { BULK_LIMIT, COLLECTION_PAGE_SIZE, MAX_AGE, isFresh } from '@/lib/cachePolicy';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
+import { needsPriceCheck } from '@/lib/value';
 
 interface Viewer {
   username: string;
@@ -22,6 +23,7 @@ interface DiscogsSyncContextType {
   totalItems: number;
   syncedCount: number;
   vaultMetadata: Record<number, ReleaseDetails>;
+  /** Only for records that need one, see value.ts. */
   vaultPrices: Record<number, PriceSuggestion>;
   isSyncingVault: boolean;
   vaultScannedCount: number;
@@ -148,7 +150,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
   const [vaultMetadata, setVaultMetadata] = useState<Record<number, ReleaseDetails>>({});
   const [vaultPrices, setVaultPrices] = useState<Record<number, PriceSuggestion>>({});
   const [isSyncingVault, setIsSyncingVault] = useState(false);
-  const [vaultLookupCount, setVaultLookupCount] = useState(0); // two for each record
+  const [vaultScannedCount, setVaultScannedCount] = useState(0);
   const [vaultTotalCount, setVaultTotalCount] = useState(0);
   const [storedYears, setStoredYears] = useState<Record<number, StoredYear>>({});
   const [isSyncingMasters, setIsSyncingMasters] = useState(false);
@@ -304,30 +306,45 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
   const syncVaultData = useCallback(async (candidateIds: number[]) => {
     if (vaultSyncInProgress.current) return;
 
-    const withoutDetails = candidateIds.filter(id => !vaultMetadataRef.current[id]);
-    const withoutPrice = candidateIds.filter(id => !vaultPricesRef.current[id]);
+    // A high price is checked as soon as it is found. Until then the record is not done.
+    const checkPrices = async (ids: number[]) => {
+      const unchecked = ids.filter(id => {
+        const details = vaultMetadataRef.current[id];
+        return details && needsPriceCheck(details) && !vaultPricesRef.current[id];
+      });
+      if (unchecked.length === 0) return;
+      setVaultScannedCount(prev => prev - unchecked.length);
+      try {
+        await fetchDetails<PriceSuggestion>('price', unchecked, (found, count) => {
+          vaultPricesRef.current = { ...vaultPricesRef.current, ...found };
+          setVaultPrices(vaultPricesRef.current);
+          savePrices(vaultPricesRef.current);
+          setVaultScannedCount(prev => prev + count);
+        });
+      } catch (error) {
+        console.error('Vault price error:', error);
+      }
+    };
+
+    const known = candidateIds.filter(id => vaultMetadataRef.current[id]);
+    const unknown = candidateIds.filter(id => !vaultMetadataRef.current[id]);
     vaultSyncInProgress.current = true;
     setIsSyncingVault(true);
-    setVaultLookupCount(2 * candidateIds.length - withoutDetails.length - withoutPrice.length);
+    setVaultScannedCount(known.length);
     setVaultTotalCount(candidateIds.length);
-    // Side by side: the queue takes turns, so prices and the other details come in together
-    const results = await Promise.allSettled([
-      fetchDetails<ReleaseDetails>('release', withoutDetails, (found, count) => {
+    const checks = [checkPrices(known)];
+    try {
+      await fetchDetails<ReleaseDetails>('release', unknown, (found, count) => {
         vaultMetadataRef.current = { ...vaultMetadataRef.current, ...found };
         setVaultMetadata(vaultMetadataRef.current);
         saveReleaseDetails(vaultMetadataRef.current);
-        setVaultLookupCount(prev => prev + count);
-      }),
-      fetchDetails<PriceSuggestion>('price', withoutPrice, (found, count) => {
-        vaultPricesRef.current = { ...vaultPricesRef.current, ...found };
-        setVaultPrices(vaultPricesRef.current);
-        savePrices(vaultPricesRef.current);
-        setVaultLookupCount(prev => prev + count);
-      }),
-    ]);
-    for (const result of results) {
-      if (result.status === 'rejected') console.error('Vault sync error:', result.reason);
+        setVaultScannedCount(prev => prev + count);
+        checks.push(checkPrices(Object.keys(found).map(Number)));
+      });
+    } catch (error) {
+      console.error('Vault sync error:', error);
     }
+    await Promise.all(checks);
     setIsSyncingVault(false);
     vaultSyncInProgress.current = false;
   }, []);
@@ -342,7 +359,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
       vaultMetadata,
       vaultPrices,
       isSyncingVault,
-      vaultScannedCount: Math.floor(vaultLookupCount / 2),
+      vaultScannedCount,
       vaultTotalCount,
       masterYears,
       isSyncingMasters,

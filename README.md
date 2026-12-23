@@ -53,11 +53,11 @@ Three ways in. `/api/auth/me` tells the browser which one applies.
 
 ### 🗄️ The Vault
 A dedicated analytics page for deep-diving into the most significant records in your collection:
-- **Collection Total** — What the collection is worth in Near Mint, with the range from Very Good Plus to Mint: Discogs' price suggestions of every copy, added up. It works without a login. Discogs' own estimate is not used, because only the owner can see it.
-- **The Grails** — Your highest-value records by Near Mint price, with the cheapest copy for sale below it, ranked in a premium pedestal layout.
+- **Collection Total** — What the cheapest copies for sale cost today, added up. A price above €30 is checked first: if it is higher than Discogs' suggestion for a Very Good Plus copy, it counts for that suggestion. When nobody is selling, the suggestion for Very Good counts. The rule is in `src/lib/value.ts`. It works without a login. Discogs' own estimate is not used, because only the owner can see it.
+- **The Grails** — Your highest-value records by the same rule, ranked in a premium pedestal layout.
 - **Most Coveted** — Records with the highest want/have community ratio.
 - **Hidden Gems** — Personal 5-star favorites that are rare in the wild (low "have" count).
-- **Archive Integrity Meter** — Live progress bar tracking how many records have been deep-scanned. Each record takes two requests (details and prices), so a first scan of 500 records takes about 20 minutes. The page fills in along the way.
+- **Archive Integrity Meter** — Live progress bar tracking how many records have been deep-scanned. Each record takes one request, and about one in four a second one to check the price, so a first scan of 500 records takes about 13 minutes. The page fills in along the way.
 
 ### 🎨 Sonic Persona (AI Insights)
 An immersive, AI-driven analysis of your musical "soul" based on your latest record acquisitions:
@@ -94,7 +94,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 - Smooth scroll-to-load, no "load more" button needed.
 
 ### 🎛️ Interactive Overlays
-- **Record Detail Overlay**: In-depth release information, with the Mint and Near Mint price and the cheapest copy for sale.
+- **Record Detail Overlay**: In-depth release information, with the cheapest copy for sale and a link to the sales history on Discogs. That history is not in the API.
 - **Crate Digging Overlay**: An immersive 3D flip-card experience to browse records by decade.
 
 ---
@@ -111,7 +111,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     │   │   ├── discogs/
     │   │   │   ├── cached/             # Bulk lookup in the server cache
     │   │   │   ├── master/[id]/        # Master release year lookup
-    │   │   │   ├── price/[id]/         # What a release is worth per condition
+    │   │   │   ├── price/[id]/         # Discogs' price suggestions, to check high prices
     │   │   │   ├── release/[id]/       # Want/have, country and cheapest copy for sale
     │   │   │   └── sync/               # Collection sync endpoint
     │   │   ├── og/         # Share images
@@ -140,6 +140,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     └── lib/
         ├── discogs.ts            # Discogs API wrapper and data processing
         ├── timeline.ts           # Taste per year, reissue gaps and anniversaries (Then & Now)
+        ├── value.ts              # What a record counts for in the Vault
         ├── search.ts             # Search and filters on the homepage
         ├── session.ts            # Who is visiting: the login or username cookie
         ├── demo.ts               # Name of the demo's owner, and where to return after connecting
@@ -182,7 +183,7 @@ Discogs enforces a hard limit of ~60 requests/minute. The app handles this with 
 | **Client queue** (`clientRateLimiter.ts`) | Browser | A tab-scoped FIFO queue. Every Discogs fetch call goes through `enqueueDiscogsRequest`, which spaces requests at a minimum 1200ms interval. This is the primary pacing mechanism. |
 | **Server guard** (`rateLimiter.ts`) | API routes | A fast-fail check — never sleeps. Every account has one turn per second. A request that comes while the turn is taken throws `RateLimitError`, and the route returns HTTP 429 with a `retryAfterMs` body. The client queue catches this and retries after the suggested delay. |
 
-Each logged-in user has their own limit. Requests with the site's own token share one: everything for the demo and for people who only gave a username, and the prices per condition for everyone. When several of them scan at once, they wait their turn, so a scan takes longer.
+Each logged-in user has their own limit. Requests with the site's own token share one: everything for the demo and for people who only gave a username, and the price checks for everyone. When several of them scan at once, they wait their turn, so a scan takes longer.
 
 In production the server guard keeps the turns in **Vercel KV**, so they are shared across serverless function instances. Taking a turn is a single `SET … NX PX` command: with a separate read and write, requests that arrive together would all find the turn free. In local dev it falls back to a `globalThis` Map.
 
@@ -198,7 +199,7 @@ Discogs data is cached in two places. `cachePolicy.ts` sets how old it may get, 
 |------|-------------|------------------------------|--------------------------------|
 | Collection | 6 hours | Yes | The demo only; everyone else always gets theirs live |
 | Release details (cheapest copy, want/have, country) | 6 hours | Yes | Shared by all users with the same currency |
-| Prices per condition | 6 hours | Yes | Shared by everyone: always asked as the site's own account, because Discogs only answers accounts with seller settings |
+| Price suggestions | 6 hours | Yes | Shared by everyone: always asked as the site's own account, because Discogs only answers accounts with seller settings |
 | Original release years | 30 days | Yes | Shared by all users |
 
 Six hours is the limit in the [Discogs API terms](https://support.discogs.com/hc/en-us/articles/360009334593). Release years are a deliberate exception: they practically never change.
@@ -268,7 +269,7 @@ BLOB_READ_WRITE_TOKEN=your_blob_read_write_token
 DEV_LIMIT=500  # Cap the number of records fetched during sync (useful for development)
 ```
 
-- **PAT**: Obtain from [Discogs Developer Settings](https://www.discogs.com/settings/developers). Use an account with seller settings filled in: Discogs gives price suggestions only to those, in the currency they sell in. The demo collection must be public or belong to this account.
+- **PAT**: Obtain from [Discogs Developer Settings](https://www.discogs.com/settings/developers). Use an account with seller settings filled in: Discogs gives price suggestions only to those, in the currency they sell in. That should be euros: prices in any other currency cannot be compared with the €30 limit, so they are not checked. For the same reason, prices are not checked for people who log in with an account in another currency. The demo collection must be public or belong to this account.
 - **OAuth credentials**: Register an application at [discogs.com/settings/developers](https://www.discogs.com/settings/developers) to get a Consumer Key/Secret.
 
 ### 3. Run the Development Server

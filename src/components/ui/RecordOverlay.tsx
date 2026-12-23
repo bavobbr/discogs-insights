@@ -4,29 +4,30 @@ import React from 'react';
 import Image from 'next/image';
 import { Dialog } from './Dialog';
 import { LightweightRelease } from './RecentGrid';
-import { PriceSuggestion } from '@/lib/discogs';
+import type { ReleaseDetails } from '@/lib/discogs';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { enqueueDiscogsRequest } from '@/lib/clientRateLimiter';
 import { formatPrice } from '@/lib/format';
+import { getValue } from '@/lib/value';
 
 export function RecordOverlay({ release, onClose }: { release: LightweightRelease, onClose: () => void }) {
   const { vaultPrices, vaultMetadata } = useDiscogsSync();
   const id = release.releaseId ?? release.id;
   // The vault scan may have found the price already. Otherwise look it up now.
-  const scanned = vaultPrices[id];
+  const scanned = vaultMetadata[id];
   const isScanned = !!scanned;
-  const [lookup, setLookup] = React.useState<{ id: number; price: PriceSuggestion | null } | null>(null);
+  const [lookup, setLookup] = React.useState<{ id: number; details: ReleaseDetails | null } | null>(null);
   const found = lookup?.id === id ? lookup : null;
-  const price = scanned ?? found?.price;
+  const details = scanned ?? found?.details;
   const isLoadingPrice = !scanned && !found;
-  const details = vaultMetadata[id];
+  const value = getValue(details, vaultPrices[id]);
 
   React.useEffect(() => {
     if (isScanned) return;
-    enqueueDiscogsRequest(() => fetch(`/api/discogs/price/${id}`))
+    enqueueDiscogsRequest(() => fetch(`/api/discogs/release/${id}`))
       .then(res => (res.ok ? res.json() : null))
       .catch(() => null)
-      .then(price => setLookup({ id, price }));
+      .then(details => setLookup({ id, details }));
   }, [id, isScanned]);
 
   const formatDate = (dateStr?: string) => {
@@ -126,32 +127,28 @@ export function RecordOverlay({ release, onClose }: { release: LightweightReleas
             </div>
           </div>
           <div className="mb-10 p-4 rounded-xl bg-surface-container-low">
-            <p className="font-headline font-bold uppercase text-[10px] text-primary/60 tracking-widest mb-4">MARKET INSIGHTS (SUGGESTED)</p>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="flex flex-col">
-                <span className="font-headline font-bold text-[8px] text-on-surface-variant/40 tracking-widest uppercase mb-1">Mint (M)</span>
-                {isLoadingPrice ? (
-                  <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
-                ) : (
-                  <span className="font-headline font-black text-xl text-primary">
-                    {price?.mint ? formatPrice(price.mint, price.currency) : 'N/A'}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-col">
-                <span className="font-headline font-bold text-[8px] text-on-surface-variant/40 tracking-widest uppercase mb-1">Near Mint (NM)</span>
-                {isLoadingPrice ? (
-                  <div className="h-6 w-16 bg-white/5 animate-pulse rounded-xs" />
-                ) : (
-                  <span className="font-headline font-black text-xl text-secondary">
-                    {price?.nearMint ? formatPrice(price.nearMint, price.currency) : 'N/A'}
-                  </span>
-                )}
-              </div>
-            </div>
-            {details?.lowest_price && (
-              <p className="mt-4 font-body italic text-base text-on-surface-variant">For sale from {formatPrice(details.lowest_price, details.currency)}</p>
+            <p className="font-headline font-bold uppercase text-[10px] text-primary/60 tracking-widest mb-2">Cheapest copy for sale</p>
+            {isLoadingPrice ? (
+              <div className="h-8 w-24 bg-surface-container-high animate-pulse rounded-xs" />
+            ) : details?.lowest_price ? (
+              <p className="font-headline font-black text-2xl text-primary tabular-nums">{formatPrice(details.lowest_price, details.currency)}</p>
+            ) : (
+              <p className="font-body italic text-base text-on-surface">{details ? 'Nobody is selling one now.' : 'The price could not be found.'}</p>
             )}
+            {value && value.basis !== 'cheapest' && (
+              <p className="mt-2 font-body italic text-sm text-on-surface-variant leading-snug">
+                {value.basis === 'capped' ? 'More than Discogs suggests. ' : ''}In the vault it counts for {formatPrice(value.amount, value.currency)}, Discogs&rsquo; suggestion for a
+                {value.basis === 'capped' ? ' very good plus' : ' very good'} copy.
+              </p>
+            )}
+            <a
+              href={`https://www.discogs.com/sell/history/${id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block font-label font-bold uppercase text-[10px] tracking-widest text-primary hover:text-on-surface transition-colors"
+            >
+              Sales history on Discogs
+            </a>
           </div>
 
           <div className="mt-auto flex flex-col sm:flex-row gap-4">

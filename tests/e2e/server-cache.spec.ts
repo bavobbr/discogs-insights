@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { RECORDS, TOTAL } from './collection.mjs';
+import { RECORDS, SUGGESTED, TOTAL } from './collection.mjs';
 
 // The cache all visitors share. Runs on a second app server that has the key-value store switched on.
 
@@ -13,10 +13,11 @@ test('the first visitor fills the cache', async ({ page }) => {
   await page.goto('/vault');
   await expect(page.getByText('Archive Integrity')).toBeVisible();
   await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 70_000 });
-  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL.nearMint);
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL);
   const calls = await discogsCalls();
   expect(calls.filter((path) => path.startsWith('/releases/'))).toHaveLength(RECORDS.length);
-  expect(calls.filter((path) => path.startsWith('/marketplace/'))).toHaveLength(RECORDS.length);
+  // Only for prices that need a check
+  expect(calls.filter((path) => path.startsWith('/marketplace/')).map((path) => path.split('/').pop()).sort()).toEqual(Object.keys(SUGGESTED));
   expect(calls).toContain('/masters/501');
 });
 
@@ -24,7 +25,7 @@ test('the next visitor gets details and years at once, without asking Discogs', 
   const before = await discogsCalls();
   await page.goto('/vault');
   await expect(page.getByRole('heading', { name: 'Midnight Cartography', level: 3 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL.nearMint);
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL);
   await page.getByRole('link', { name: 'Decade Heatmap' }).click();
   await expect(page.getByText('Golden Era').locator('xpath=ancestor::*[contains(@class,"cursor-pointer")]')).toContainText('3 ITEMS');
   const calls = (await discogsCalls()).slice(before.length);
@@ -85,8 +86,8 @@ test('prices in different currencies are kept apart', async ({ playwright, baseU
     await context.dispose();
     return details;
   };
-  expect((await cachedFor('pound-user'))[104]).toMatchObject({ lowest_price: 250, currency: 'GBP' });
-  expect(await cachedFor('dollar-user')).toEqual({});
+  expect((await cachedFor('euro-user'))[104]).toMatchObject({ lowest_price: 250, currency: 'EUR' });
+  expect(await cachedFor('pound-user')).toEqual({});
 });
 
 test('bulk lookup rejects bad input', async ({ request }) => {

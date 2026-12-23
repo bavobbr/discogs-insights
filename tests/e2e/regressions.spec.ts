@@ -107,7 +107,7 @@ test('two copies of a release both count, but rank once in the vault', async ({ 
   await expect(page.getByText(`/ ${RECORDS.length} Records`)).toBeVisible();
   await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 40_000 });
   await expect(page.getByRole('heading', { name: 'Midnight Cartography', level: 3 })).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText('€1,486'); // 1,086, and 400 for the second copy
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText('€860'); // 610, and 250 for the second copy
 });
 
 test('scrolling keeps loading records until the end', async ({ page }) => {
@@ -251,17 +251,25 @@ test('no text is pure white', async ({ page }) => {
   expect.soft(await pureWhiteTexts(page), 'vault').toEqual([]);
 });
 
-test('prices show the currency of the account', async ({ page }) => {
-  await page.goto('/vault'); // the mock account uses pounds
-  await expect(page.getByText('For sale from £250')).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByRole('main').getByText(/^\$/)).toHaveCount(0);
+test.describe('with an account in pounds', () => {
+  test.use({ username: 'pound-user' });
 
-  // The window of a record shows what the scan already found
-  await page.getByRole('heading', { name: 'Midnight Cartography', level: 3 }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('€400.00')).toBeVisible();
-  await expect(dialog.getByText('€500.00')).toBeVisible();
-  await expect(dialog.getByText('For sale from £250.00')).toBeVisible();
+  test('prices are in pounds, and not compared with suggestions in euros', async ({ page }) => {
+    const checks: string[] = [];
+    page.on('request', (r) => { if (/\/price\/|type=price/.test(r.url())) checks.push(r.url()); });
+    await page.goto('/vault');
+    await expect(page.getByText('Archive Integrity')).toBeVisible();
+    await expect(page.getByText('Archive Integrity')).toBeHidden({ timeout: 40_000 });
+    // All that is for sale, 900 included. Record 108 is not.
+    await expect(page.getByRole('region', { name: 'Collection total' })).toContainText('£1,410');
+    await expect(page.getByRole('region', { name: 'Collection total' })).toContainText('12 of 13 records');
+    await expect(page.getByRole('main').getByText(/^[$€]/)).toHaveCount(0);
+
+    // The window of a record shows what the scan already found
+    await page.getByRole('heading', { name: 'Midnight Cartography', level: 3 }).click();
+    await expect(page.getByRole('dialog').getByText('£250.00')).toBeVisible();
+    expect(checks).toEqual([]);
+  });
 });
 
 test('clicking beside a window closes it', async ({ page }) => {

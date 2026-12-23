@@ -1,8 +1,8 @@
 /**
  * What the browser remembers between visits (localStorage). See cachePolicy.ts for how long.
  *
- * The collection belongs to one user, and the release details are in that user's currency. What
- * releases are worth and master years are the same for everyone, so they survive switching between accounts.
+ * The collection belongs to one user, and the release details are in that user's currency. Price
+ * suggestions and master years are the same for everyone, so they survive switching between accounts.
  */
 
 import type { DiscogsRelease, PriceSuggestion, ReleaseDetails } from './discogs';

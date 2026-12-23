@@ -4,7 +4,7 @@ import { discogsErrorResponse } from '@/lib/apiResponses';
 import { readPriceSuggestions, writePriceSuggestion } from '@/lib/discogsCache';
 import { CACHE_HIT } from '@/lib/cachePolicy';
 
-/** What Discogs thinks a release is worth. The same for every visitor, logged in or not. */
+/** Discogs' price suggestions for a release. The same for every visitor, logged in or not. */
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

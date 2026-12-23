@@ -44,7 +44,7 @@ test('a username is enough to see a public collection', async ({ page }) => {
     }])),
   }));
   await page.getByRole('banner').getByRole('link', { name: 'The Vault' }).click();
-  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL.nearMint);
+  await expect(page.getByRole('region', { name: 'Collection total' })).toContainText(TOTAL);
 });
 
 for (const [username, text] of [['private-crates', 'private'], ['nobody-here', 'no Discogs user'], ['empty-crates', 'no records'], ['..', 'no Discogs user']]) {

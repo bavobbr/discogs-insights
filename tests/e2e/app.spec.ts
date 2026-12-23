@@ -31,8 +31,7 @@ test('record details open with market prices and close again', async ({ page }) 
   await page.getByRole('button', { name: /Newest Arrival/ }).click();
   await expect(page.getByRole('heading', { name: 'Newest Arrival' })).toBeVisible();
   await expect(page.getByText('MOCK-107')).toBeVisible();
-  await expect(page.getByText('€62.50')).toBeVisible();
-  await expect(page.getByText('€50.00')).toBeVisible();
+  await expect(page.getByText('€25.00')).toBeVisible();
   await page.getByRole('button', { name: 'CLOSE', exact: true }).last().click();
   await expect(page.getByText('RECORD INSIGHTS')).toBeHidden();
 });
@@ -83,11 +82,23 @@ test('vault scans every record and ranks them', async ({ page }) => {
   await expect(section('Most Coveted').locator('p').first()).toHaveText('Concrete Garden');
   await expect(section('Hidden Gems')).toContainText('Seven Small Rooms');
 
-  // Record 109 has no price suggestions
   const total = page.getByRole('region', { name: 'Collection total' });
-  await expect(total).toContainText(TOTAL.nearMint);
-  await expect(total).toContainText(`${TOTAL.veryGoodPlus} to ${TOTAL.mint}`);
-  await expect(total).toContainText('12 of 13 records');
+  await expect(total).toContainText(TOTAL);
+  await expect(total).toContainText('13 of 13 records');
+
+  // Somebody asks 900 for a record that is worth 60: it counts for 60, and both are shown
+  const overpriced = section('The Grails').getByRole('button', { name: /Slow Freight/ });
+  await expect(overpriced).toContainText('€60');
+  await expect(overpriced).toContainText('Cheapest seller asks €900');
+  await overpriced.click();
+  await expect(page.getByRole('dialog')).toContainText('€900.00');
+  await expect(page.getByRole('dialog')).toContainText('counts for €60.00');
+  await expect(page.getByRole('dialog').getByRole('link', { name: /sales history/i })).toHaveAttribute('href', 'https://www.discogs.com/sell/history/111');
+  await page.keyboard.press('Escape');
+
+  await section('The Grails').getByRole('button', { name: /Undated Tape/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Nobody is selling one');
+  await expect(page.getByRole('dialog')).toContainText('€40.00');
 });
 
 test('persona page renders the generated profile', async ({ page }) => {

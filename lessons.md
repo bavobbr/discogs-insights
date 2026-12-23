@@ -235,9 +235,9 @@ Master records are cached at the server level for 30 days. Original release year
 
 ### 6. One Request Per Record, No Batching — Streaming the Results
 
-The Vault page ranks the collection by market value: highest-priced records first, with community want/have ratios and current marketplace prices. That takes two calls per record, `/releases/{id}` and `/marketplace/price_suggestions/{id}`, and there is no batch endpoint for either.
+The Vault page ranks the collection by market value: highest-priced records first, with community want/have ratios and current marketplace prices. That takes a call to `/releases/{id}` for every record, sometimes followed by one to `/marketplace/price_suggestions/{id}` (see problem 8), and there is no batch endpoint for either.
 
-For 300 records at 1.2 seconds per call (the pace of the browser queue), this is a twelve-minute operation. The architectural response is to treat this as a **streaming problem**.
+For 300 records at 1.2 seconds per call (the pace of the browser queue), this is an operation of six to eight minutes. The architectural response is to treat this as a **streaming problem**.
 
 ```mermaid
 sequenceDiagram
@@ -249,8 +249,10 @@ sequenceDiagram
     loop For each record ID in collection
         Ctx->>API: GET /api/discogs/release/:id
         API-->>Ctx: Details (cheapest copy, community stats)
-        Ctx->>API: GET /api/discogs/price/:id
-        API-->>Ctx: Value per condition
+        opt The price is high, or nobody is selling
+            Ctx->>API: GET /api/discogs/price/:id
+            API-->>Ctx: Discogs' suggestions
+        end
         Ctx-->>UI: State update (ranking adjusts live)
         Note over UI: Component fills in: price + ratio + rating
     end
@@ -277,13 +279,25 @@ That one change touched more than the login screen:
 
 ---
 
-### 8. The Cheapest Price Is Not the Value
+### 8. What Is a Record Worth?
 
-The Vault first ranked records by the cheapest copy for sale, because that number was already in the release details. In a sample of 20 records it turned out wrong in every direction: *Atom Heart Mother* counted for €1.50, while a Near Mint copy is worth about €87. Other records came out too high because only one expensive copy was for sale, or had no price because nobody was selling.
+Discogs knows: every release has a page with its sales history. But that history is not in the API, so an app has to do with two other numbers.
 
-Discogs' **price suggestions per condition** had an answer for all 20. The Vault now uses the Near Mint price, and shows the range from Very Good Plus to Mint, because the app does not know the condition of anyone's copy. In the sample, the steps between conditions were fixed percentages, so one condition is enough for ranking.
+**The cheapest copy for sale** comes with the release details, so it is free. The Vault started with that. But an asking price is not a sale. Some sellers just try their luck: for one record in the test collection the cheapest copy was €186, while Discogs suggests €41 for a Very Good Plus one. Others ask next to nothing: *Atom Heart Mother* counted for €1.50.
 
-One catch: Discogs only gives suggestions to accounts with seller settings. That is why the server always asks as the site's own account, even for people who are logged in. An empty answer for them would look the same as "this record has no price".
+**The price suggestions** looked like the better source, with a price for every condition. So the Vault switched to Near Mint, at the cost of a second request for each record. It was a mistake that looked like an improvement. Next to six real sales histories, the Near Mint price was on average almost twice what people paid. The suggestions turned out to be fixed percentages of a single amount, close to the highest price ever paid.
+
+The lesson was to **compare with reality before building**. Six medians, looked up by hand, said more than all the reasoning before it. They also showed that no formula gets a single record right, so doubling the number of requests for one was not worth it.
+
+The Vault now uses the cheapest copy, and the suggestions only as a brake:
+
+- Up to €30, the cheapest copy counts as it is. A silly price there hardly changes the total or the ranking.
+- Above €30 the suggestion is looked up. A copy that costs more than the one for Very Good Plus counts for that suggestion.
+- When nobody is selling, the suggestion for Very Good counts.
+
+On 193 records, that needed a check for one in five that were for sale, and came within 3% of checking all of them.
+
+One catch: Discogs only gives suggestions to accounts with seller settings. That is why the server always asks as the site's own account, even for people who are logged in. The suggestions come in that account's currency, so prices in another currency are not checked.
 
 ---
 

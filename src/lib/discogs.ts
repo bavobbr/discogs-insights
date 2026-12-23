@@ -51,13 +51,16 @@ export interface DiscogsRelease {
   };
 }
 
-/** What a release is worth per condition, based on past sales. Null when Discogs has no suggestion. */
+/**
+ * Discogs' price suggestions. Null when there are none.
+ * On the high side: they are percentages of an amount close to the highest price ever paid,
+ * and people usually pay less than the suggestion for Very Good Plus.
+ */
 export interface PriceSuggestion {
   id: number;
   currency: string | null;
+  veryGood: number | null;
   veryGoodPlus: number | null;
-  nearMint: number | null;
-  mint: number | null;
   fetchedAt: number; // when this came from Discogs
 }
 
@@ -255,7 +258,7 @@ export async function fetchAccountCurrency(auth?: DiscogsAuth): Promise<string |
 }
 
 /**
- * Fetches what a release is worth per condition. Throws when the request failed, so that is never
+ * Fetches Discogs' price suggestions for a release. Throws when the request failed, so that is never
  * cached as "no suggestion".
  *
  * Always asks as the site's own account, also for people who are logged in: Discogs only answers
@@ -269,13 +272,12 @@ export async function fetchPriceSuggestion(id: number): Promise<PriceSuggestion>
     if (!res.ok && res.status !== 404) throw new Error(`Failed to fetch price of ${id}: ${res.status} ${res.statusText}`);
 
     const suggestions: Record<string, { currency: string; value: number } | undefined> = res.ok ? await res.json() : {};
-    const nearMint = suggestions['Near Mint (NM or M-)'];
+    const veryGood = suggestions['Very Good (VG)'];
     return {
       id,
-      currency: nearMint?.currency ?? null,
+      currency: veryGood?.currency ?? null,
+      veryGood: veryGood?.value ?? null,
       veryGoodPlus: suggestions['Very Good Plus (VG+)']?.value ?? null,
-      nearMint: nearMint?.value ?? null,
-      mint: suggestions['Mint (M)']?.value ?? null,
       fetchedAt,
     };
   });
@@ -302,30 +304,6 @@ export function identifyVaultCandidates(releases: DiscogsRelease[]): DiscogsRele
       return (a.basic_information.year || 0) - (b.basic_information.year || 0);
     })
     .slice(0, 40); // Rate limit safety buffer
-}
-
-export interface CollectionTotal {
-  currency: string | null;
-  veryGoodPlus: number;
-  nearMint: number;
-  mint: number;
-  pricedCount: number; // copies in the total; Discogs has no suggestion for the others, or they are not looked up yet
-}
-
-/** What all copies in the collection are worth together, when all of them are in the same condition. */
-export function getCollectionTotal(releases: DiscogsRelease[], prices: Record<number, PriceSuggestion>): CollectionTotal {
-  const total: CollectionTotal = { currency: null, veryGoodPlus: 0, nearMint: 0, mint: 0, pricedCount: 0 };
-  for (const { id } of releases) {
-    const price = prices[id];
-    if (!price?.nearMint) continue;
-    total.currency ??= price.currency;
-    if (price.currency !== total.currency) continue; // the site's account changed currency: never add those up
-    total.nearMint += price.nearMint;
-    total.veryGoodPlus += price.veryGoodPlus ?? price.nearMint;
-    total.mint += price.mint ?? price.nearMint;
-    total.pricedCount++;
-  }
-  return total;
 }
 
 /** Original release year if known, otherwise the year of this pressing. Null if Discogs has neither. */
