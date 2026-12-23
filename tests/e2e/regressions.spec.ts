@@ -78,6 +78,21 @@ test('share images render', async ({ request }) => {
   }
 });
 
+test('bots may fetch the share image of every page', async ({ request }) => {
+  const robots = await (await request.get('/robots.txt')).text();
+  const rules = [...robots.matchAll(/^(Allow|Disallow): (\S+)/gm)].map(([, kind, path]) => ({ kind, path }));
+  // The most specific rule wins
+  const isAllowed = (path: string) => rules.filter((r) => path.startsWith(r.path)).sort((a, b) => b.path.length - a.path.length)[0]?.kind !== 'Disallow';
+  expect(isAllowed('/api/discogs/sync')).toBe(false);
+
+  for (const path of ['/', '/genre', '/artists', '/decades', '/then-and-now', '/vault', '/persona']) {
+    const html = await (await request.get(path)).text();
+    const image = new URL(html.match(/property="og:image" content="([^"]+)"/)![1].replaceAll('&amp;', '&'));
+    expect(isAllowed(image.pathname), `${path}: ${image.pathname}`).toBe(true);
+    expect((await request.get(image.pathname + image.search)).headers()['content-type']).toBe('image/png');
+  }
+});
+
 test('local visits are not sent to Google Analytics', async ({ page }) => {
   await page.goto('/');
   await expect.poll(() => page.evaluate(() => (window as unknown as Record<string, unknown>)['ga-disable-G-1SS4X620KZ'])).toBe(true);
