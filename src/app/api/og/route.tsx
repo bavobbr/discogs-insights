@@ -125,6 +125,7 @@ export async function GET(request: NextRequest) {
     genre:      'GENRE MATRIX',
     artists:    'TOP ARTISTS',
     decades:    'DECADE HEATMAP',
+    'then-and-now': 'THEN & NOW',
     vault:      'THE VAULT',
   };
   const pageLabel = pageLabels[type] || null;

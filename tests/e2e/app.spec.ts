@@ -143,5 +143,7 @@ test('API routes answer and reject bad input', async ({ request }) => {
   expect((await request.get('/api/discogs/release/nope')).status()).toBe(400);
   expect((await request.get('/api/discogs/master/0')).status()).toBe(400);
   expect((await request.get('/robots.txt')).ok()).toBe(true);
-  expect(await (await request.get('/sitemap.xml')).text()).toContain('/vault');
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).toContain('/vault');
+  expect(sitemap).toContain('/then-and-now');
 });

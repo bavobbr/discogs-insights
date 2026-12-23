@@ -6,7 +6,7 @@ import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { DiscogsRelease } from '@/lib/discogs';
 import { VaultPedestal } from '@/components/visualizations/VaultPedestal';
 import { RecordOverlay } from '@/components/ui/RecordOverlay';
-import { LightweightRelease } from '@/components/ui/RecentGrid';
+import { toLightweight } from '@/components/ui/RecentGrid';
 import { ImprintAnalytics } from '@/components/analytics/ImprintAnalytics';
 import { pressable } from '@/lib/pressable';
 import { trackVaultScanComplete, trackVaultRecordOpen } from '@/lib/analytics';
@@ -97,24 +97,6 @@ export function VaultClient() {
     setSelectedRelease(release);
     trackVaultRecordOpen(release.id, release.basic_information.title, section);
   };
-
-  // Utility to map DiscogsRelease to LightweightRelease for the overlay
-  const mapToLightweight = (r: DiscogsRelease): LightweightRelease => ({
-    id: r.id,
-    title: r.basic_information.title,
-    artist: r.basic_information.artists[0]?.name || 'Unknown Artist',
-    imageUrl: r.basic_information.cover_image,
-    releaseId: r.id,
-    year: r.basic_information.year,
-    genres: r.basic_information.genres || [],
-    styles: r.basic_information.styles || [],
-    label: r.basic_information.labels[0]?.name,
-    catno: r.basic_information.labels[0]?.catno,
-    formats: r.basic_information.formats?.map(f => 
-      f.name + (f.descriptions ? ` (${f.descriptions.join(', ')})` : '')
-    ).join(', '),
-    dateAdded: r.date_added
-  });
 
   return (
     <main className="pt-28 pb-32 px-6 min-h-screen max-w-6xl mx-auto bg-[#090909] text-on-surface">
@@ -282,7 +264,7 @@ export function VaultClient() {
       {/* Detail Overlay */}
       {selectedRelease && (
         <RecordOverlay 
-          release={mapToLightweight(selectedRelease)} 
+          release={toLightweight(selectedRelease)}
           onClose={() => setSelectedRelease(null)} 
         />
       )}

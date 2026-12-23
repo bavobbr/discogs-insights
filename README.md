@@ -70,6 +70,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 | Page | Description |
 |------|-------------|
 | **Decade Heatmap** | A tactile, art-focused view of your collection's distribution across decades. Uses original release years where available. |
+| **Then & Now** | How your taste moved: the original decades of the music you added, year by year. Also the years between the music and your pressing of it, and the round birthdays in your crates. Uses the synced collection and original release years only, so it costs no extra Discogs requests. |
 | **Genre Matrix** | A deep-drill visualization to explore styles within your favorite genres via an interactive sunburst-style matrix. Features seamless navigation across genres and sub-styles. |
 
 ### 🔎 Search
@@ -107,6 +108,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     │   │       ├── route.ts            # AI text persona generation (Gemini 2.5 Flash)
     │   │       └── images/             # AI avatar image generation (gemini-3.1-flash-image-preview)
     │   ├── decades/        # "Decade Heatmap" visualization page
+    │   ├── then-and-now/   # "Then & Now" taste and time travel page
     │   ├── genre/          # "Genre Matrix" drill-down page
     │   ├── persona/        # "Sonic Persona" AI dashboard
     │   ├── vault/          # "The Vault" private archive page
@@ -125,6 +127,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     │
     └── lib/
         ├── discogs.ts            # Discogs API wrapper and data processing
+        ├── timeline.ts           # Taste per year, reissue gaps and anniversaries (Then & Now)
         ├── oauth.ts              # OAuth 1.0a helpers (request/access token, identity)
         ├── cachePolicy.ts        # Maximum age of every kind of Discogs data, for browser and server
         ├── browserCache.ts       # What the browser remembers between visits (localStorage)

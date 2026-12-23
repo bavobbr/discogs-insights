@@ -98,6 +98,9 @@ export function TopAppBar() {
             <Link href="/decades" className={getDesktopNavClass("/decades", "yellow")}>
                Decade Heatmap
             </Link>
+            <Link href="/then-and-now" className={getDesktopNavClass("/then-and-now", "yellow")}>
+               Then & Now
+            </Link>
             <Link href="/vault" className={getDesktopNavClass("/vault", "purple")}>
                The Vault
             </Link>
@@ -241,9 +244,9 @@ export function BottomNavBar() {
   const getNavClass = (path: string) => {
     const isActive = pathname === path;
     if (isActive) {
-      return "flex flex-col items-center gap-1 text-[#76D6D5] scale-110 active:scale-90 transition-transform duration-200";
+      return "min-w-10 sm:min-w-11 flex flex-col items-center gap-1 text-[#76D6D5] sm:scale-110 active:scale-90 transition-transform duration-200";
     }
-    return "flex flex-col items-center gap-1 text-[#E5E2E1]/50 hover:text-[#FF4F00] transition-colors duration-300";
+    return "min-w-10 sm:min-w-11 flex flex-col items-center gap-1 text-[#E5E2E1]/50 hover:text-[#FF4F00] transition-colors duration-300";
   };
 
   const getIconStyle = (path: string) => {
@@ -251,30 +254,34 @@ export function BottomNavBar() {
   };
 
   return (
-    <nav className="xl:hidden fixed bottom-0 w-full flex justify-around items-center h-20 px-8 pb-safe bg-surface-container-high/90 backdrop-blur-2xl z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
+    <nav className="xl:hidden fixed bottom-0 w-full flex justify-around items-center h-20 px-1 sm:px-8 pb-safe bg-surface-container-high/90 backdrop-blur-2xl z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
       <Link href="/" className={getNavClass("/")}>
         <span className="material-symbols-outlined" style={getIconStyle("/")}>grid_view</span>
-        <span className="font-headline font-bold uppercase text-[8px] tracking-widest">COLLECTION</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">COLLECTION</span>
       </Link>
       <Link href="/genre" className={getNavClass("/genre")}>
         <span className="material-symbols-outlined" style={getIconStyle("/genre")}>pie_chart</span>
-        <span className="font-headline font-bold uppercase text-[8px] tracking-widest">GENRE</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">GENRE</span>
       </Link>
       <Link href="/artists" className={getNavClass("/artists")}>
         <span className="material-symbols-outlined" style={getIconStyle("/artists")}>person</span>
-        <span className="font-headline font-bold uppercase text-[8px] tracking-widest">ARTISTS</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">ARTISTS</span>
       </Link>
       <Link href="/decades" className={getNavClass("/decades")}>
         <span className="material-symbols-outlined" style={getIconStyle("/decades")}>layers</span>
-        <span className="font-headline font-bold uppercase text-[8px] tracking-widest">DECADES</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">DECADES</span>
+      </Link>
+      <Link href="/then-and-now" className={getNavClass("/then-and-now")}>
+        <span className="material-symbols-outlined" style={getIconStyle("/then-and-now")}>history</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">THEN/NOW</span>
       </Link>
       <Link href="/vault" className={getNavClass("/vault")}>
         <span className="material-symbols-outlined" style={getIconStyle("/vault")}>lock</span>
-        <span className="font-headline font-bold uppercase text-[8px] tracking-widest">THE VAULT</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">THE VAULT</span>
       </Link>
       <Link href="/persona" className={getNavClass("/persona")}>
         <span className="material-symbols-outlined" style={getIconStyle("/persona")}>analytics</span>
-        <span className="font-headline font-bold uppercase text-[8px] tracking-widest">PERSONA</span>
+        <span className="font-headline font-bold uppercase text-[8px] tracking-wide sm:tracking-widest whitespace-nowrap">PERSONA</span>
       </Link>
     </nav>
   );

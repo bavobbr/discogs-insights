@@ -162,7 +162,7 @@ test('desktop menu stays on one line while syncing', async ({ page }) => {
   }
 });
 
-for (const path of ['/', '/genre', '/artists', '/decades', '/vault', '/persona']) {
+for (const path of ['/', '/genre', '/artists', '/decades', '/then-and-now', '/vault', '/persona']) {
   test(`${path} has a menu on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
@@ -175,7 +175,7 @@ for (const width of [390, 1440]) {
   test(`sync strip does not cover the top of a page at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('**/api/discogs/sync?page=2&*', () => {});
-    for (const path of ['/', '/genre', '/decades', '/vault', '/persona']) {
+    for (const path of ['/', '/genre', '/decades', '/then-and-now', '/vault', '/persona']) {
       await page.goto(path);
       await expect(page.getByText(/Loading collection/)).toBeVisible();
       await expect(page.getByRole('main').getByText(/\w/).first()).toBeVisible();
@@ -237,6 +237,10 @@ test('no text is pure white', async ({ page }) => {
   await page.getByRole('button', { name: /0[12]\s*Rock\s*3\s*records/i }).click();
   await expect(page.getByRole('link', { name: 'Discogs Info' })).toBeVisible();
   expect.soft(await pureWhiteTexts(page), 'genre and crate digging').toEqual([]);
+
+  await page.goto('/then-and-now');
+  await expect(page.getByRole('table')).toBeVisible();
+  expect.soft(await pureWhiteTexts(page), 'then and now').toEqual([]);
 
   await page.goto('/vault');
   await expect(page.getByText('Label Constellation')).toBeVisible();

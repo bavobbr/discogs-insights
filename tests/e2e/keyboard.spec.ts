@@ -23,7 +23,7 @@ const PERSONA = {
 
 const READY: Record<string, string> = {
   '/': 'Newest Arrival', '/genre': 'Dominant Genre', '/artists': 'Kofi Lane', '/decades': '3 ITEMS',
-  '/vault': 'Seven Small Rooms', '/persona': 'Signature Record',
+  '/then-and-now': 'Taste Shift', '/vault': 'Seven Small Rooms', '/persona': 'Signature Record',
 };
 
 for (const [path, text] of Object.entries(READY)) {

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { CrateCard } from './CrateCard';
 import { RecordOverlay } from './RecordOverlay';
+import type { DiscogsRelease } from '@/lib/discogs';
 import { trackRecordDetailOpen, trackInfiniteScrollLoad } from '@/lib/analytics';
 
 export interface LightweightRelease {
@@ -19,6 +20,24 @@ export interface LightweightRelease {
   formats?: string;
   dateAdded?: string;
 }
+
+/** What the record window needs to know about a release. */
+export const toLightweight = (r: DiscogsRelease): LightweightRelease => ({
+  id: r.id,
+  title: r.basic_information.title,
+  artist: r.basic_information.artists[0]?.name || 'Unknown Artist',
+  imageUrl: r.basic_information.cover_image,
+  releaseId: r.id,
+  year: r.basic_information.year,
+  genres: r.basic_information.genres || [],
+  styles: r.basic_information.styles || [],
+  label: r.basic_information.labels[0]?.name,
+  catno: r.basic_information.labels[0]?.catno,
+  formats: r.basic_information.formats?.map(f =>
+    f.name + (f.descriptions ? ` (${f.descriptions.join(', ')})` : '')
+  ).join(', '),
+  dateAdded: r.date_added
+});
 
 export function RecentGrid({ releases, initialCount = 20, step = 10 }: { releases: LightweightRelease[], initialCount?: number, step?: number }) {
   const [visibleCount, setVisibleCount] = useState(initialCount);
