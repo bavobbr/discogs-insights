@@ -15,10 +15,13 @@ function run([name, ...args]) {
     case 'GET': return get(String(args[0]));
     case 'MGET': return args.map((key) => get(String(key)));
     case 'SET': {
-      const ex = args.findIndex((a) => String(a).toUpperCase() === 'EX');
+      const option = (/** @type {string} */ name) => args.findIndex((a, i) => i > 1 && String(a).toUpperCase() === name);
+      if (option('NX') > 0 && get(String(args[0])) !== null) return null;
+      const ex = option('EX');
+      const px = option('PX');
       store.set(String(args[0]), {
         value: String(args[1]),
-        expiresAt: ex < 0 ? Infinity : Date.now() + Number(args[ex + 1]) * 1000,
+        expiresAt: ex > 0 ? Date.now() + Number(args[ex + 1]) * 1000 : px > 0 ? Date.now() + Number(args[px + 1]) : Infinity,
       });
       return 'OK';
     }

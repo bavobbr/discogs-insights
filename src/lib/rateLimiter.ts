@@ -1,36 +1,25 @@
 /**
  * Server-side Discogs rate-limit guard.
  *
- * In production (Vercel serverless), module-level state does NOT persist across
- * invocations — each function instance is isolated. We use the KV store (Redis, see kv.ts) to
- * share the last-request timestamp across instances.
- *
- * In local development (`next dev` is a persistent Node process), we fall back to
- * an in-memory Map — which works correctly because the process never restarts.
+ * Discogs allows 60 requests per minute, so every account gets one turn per second. Whoever takes the
+ * turn may call Discogs; everyone else is refused with a RateLimitError until the second is over.
  *
  * This is a FAST-FAIL guard, not a queue. It never sleeps. The client owns pacing
- * (see clientRateLimiter.ts). If called too soon, it throws RateLimitError and the
- * route returns 429 — the client handles the retry.
+ * (see clientRateLimiter.ts): the route returns 429, and the client waits and tries again.
+ *
+ * In production (Vercel serverless) every function instance has its own memory, so the turns are kept
+ * in the KV store (Redis, see kv.ts). In local development, a single process, they are kept in memory.
  */
 
 import { kv } from './kv';
 
-const MIN_INTERVAL_MS = 1200;
-// 300ms grace: accounts for setTimeout imprecision (~50-100ms) and Next.js dev-mode
-// module re-initialization across lazy-compiled routes. Server threshold = 900ms,
-// which is safely under Discogs's actual 1000ms (60 req/min) limit.
-const GRACE_MS = 300;
-const KV_TTL_SECONDS = 10; // auto-expire stale keys
+// The client keeps 1200ms between its requests, so with one visitor small delays do not lead to a refusal
+const TURN_MS = 1000;
 
 // Use globalThis so the Map survives Next.js hot-module re-initialization in dev.
 // Each route compiles separately and would otherwise get a fresh module instance.
-const g = globalThis as typeof globalThis & {
-  _rateLimiterLastRequestAt?: Map<string, number>;
-};
-if (!g._rateLimiterLastRequestAt) {
-  g._rateLimiterLastRequestAt = new Map<string, number>();
-}
-const localLastRequestAt = g._rateLimiterLastRequestAt;
+const g = globalThis as typeof globalThis & { _discogsTurns?: Map<string, number> };
+const localTurns = (g._discogsTurns ??= new Map<string, number>()); // account -> when its last turn began
 
 export class RateLimitError extends Error {
   constructor(public readonly retryAfterMs: number) {
@@ -39,43 +28,23 @@ export class RateLimitError extends Error {
   }
 }
 
-async function getLastRequestAt(userKey: string): Promise<number | null> {
-  if (kv) {
-    return kv.get<number>(`discogs:lastRequest:${userKey}`);
-  }
-  return localLastRequestAt.get(userKey) ?? null;
-}
-
-async function setLastRequestAt(userKey: string, timestamp: number): Promise<void> {
-  if (kv) {
-    await kv.set(`discogs:lastRequest:${userKey}`, timestamp, { ex: KV_TTL_SECONDS });
-  } else {
-    localLastRequestAt.set(userKey, timestamp);
-  }
-}
-
 /**
- * Check the rate limit for a user and execute the task if allowed.
- * Throws RateLimitError immediately if called too soon — never sleeps.
+ * Takes the turn, unless somebody else has it. Looking and taking must be a single step:
+ * otherwise requests that arrive together all find it free.
  */
-export async function enqueueDiscogsRequest<T>(
-  userKey: string,
-  task: () => Promise<T>
-): Promise<T> {
-  const lastAt = await getLastRequestAt(userKey);
-
-  if (lastAt !== null) {
-    const elapsed = Date.now() - lastAt;
-    if (elapsed < MIN_INTERVAL_MS - GRACE_MS) {
-      throw new RateLimitError(MIN_INTERVAL_MS - elapsed);
-    }
+async function takeTurn(userKey: string): Promise<boolean> {
+  if (kv) {
+    // Only written when it is not there yet (nx), and gone by itself after a turn (px)
+    return (await kv.set(`discogs:turn:${userKey}`, 1, { nx: true, px: TURN_MS })) !== null;
   }
-
-  await setLastRequestAt(userKey, Date.now());
-  return task();
+  const now = Date.now();
+  if (now - (localTurns.get(userKey) ?? 0) < TURN_MS) return false;
+  localTurns.set(userKey, now);
+  return true;
 }
 
-/** Returns current queue depth — always 0 now, kept for API compatibility. */
-export function getQueueDepth(): number {
-  return 0;
+/** Runs the task if it is this account's turn. Throws RateLimitError immediately if not — never sleeps. */
+export async function enqueueDiscogsRequest<T>(userKey: string, task: () => Promise<T>): Promise<T> {
+  if (!(await takeTurn(userKey))) throw new RateLimitError(TURN_MS);
+  return task();
 }
