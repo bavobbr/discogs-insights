@@ -14,6 +14,7 @@ test('persona page loads the collection when opened directly', async ({ page }) 
   const request = page.waitForRequest('**/api/persona');
   await page.route('**/api/persona', (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto('/persona');
+  await page.getByRole('button', { name: 'Create my persona' }).click();
   expect((await request).postDataJSON().releases).toHaveLength(RECORDS.length);
 });
 
@@ -131,6 +132,7 @@ test('scrolling keeps loading records until the end', async ({ page }) => {
 test('persona page says so when the analysis fails', async ({ page }) => {
   await page.route('**/api/persona', (route) => route.fulfill({ status: 500, json: {} }));
   await page.goto('/persona');
+  await page.getByRole('button', { name: 'Create my persona' }).click();
   await expect(page.getByRole('heading', { name: 'No signal' })).toBeVisible();
   await expect(page.getByText('Capturing the Pulse...')).toBeHidden();
 });
@@ -296,6 +298,7 @@ test.describe('sharing a persona', () => {
   test('saves an image where the browser cannot share files', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }));
     await page.goto('/persona');
+    await page.getByRole('button', { name: 'Create my persona' }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Share identity' }).click();
     expect((await download).suggestedFilename()).toBe('vinyl-pulse-persona.png');
@@ -310,6 +313,7 @@ test.describe('sharing a persona', () => {
       });
     });
     await page.goto('/persona');
+    await page.getByRole('button', { name: 'Create my persona' }).click();
     await page.getByRole('button', { name: 'Share identity' }).click();
     await expect(page).toHaveTitle(/^image\/png true .*The Mock Archivist/);
   });

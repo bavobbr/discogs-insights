@@ -12,6 +12,7 @@
  * Routes import only from this file — no fs/blob/kv calls in route handlers.
  */
 
+import { randomUUID } from 'crypto';
 import path from 'path';
 import fs from 'fs/promises';
 import { kv } from './kv';
@@ -102,15 +103,15 @@ export async function writePersonaData(username: string, data: PersonaData): Pro
 // ─── Images ───────────────────────────────────────────────────────────────────
 
 /**
- * Store a persona image and return its public URL.
+ * Store a persona image and return its public URL. Anyone can open that, so the name is random:
+ * it must not say whose portrait it is.
  * suffix is 'male' or 'female'.
  */
 export async function writePersonaImage(
-  username: string,
   suffix: string,
   buffer: Buffer
 ): Promise<string> {
-  const fileName = `${username}_${Date.now()}_${suffix}.png`;
+  const fileName = `${randomUUID()}_${suffix}.png`;
 
   if (useBlob) {
     const { put } = await import('@vercel/blob');

@@ -8,6 +8,9 @@ const GEMINI_KEY = process.env.GEMINI_KEY;
 // Cooldown period: 1 hour in milliseconds
 const COOLDOWN_MS = 60 * 60 * 1000;
 
+// The page shows them in one row. Gemini is asked for this many; any extra are dropped.
+const SCENE_COUNT = 3;
+
 interface MicroScene {
   signatureRecordId?: number;
   [key: string]: unknown;
@@ -62,7 +65,7 @@ export async function POST(request: NextRequest) {
     const genAI = new GoogleGenerativeAI(GEMINI_KEY);
     // thinkingBudget limits chain-of-thought reasoning — cuts latency for structured JSON tasks.
     const textModel = genAI.getGenerativeModel(
-      { model: 'gemini-3-flash-preview' },
+      { model: 'gemini-3.5-flash-lite' },
       { apiVersion: 'v1beta' }
     );
 
@@ -87,6 +90,7 @@ export async function POST(request: NextRequest) {
         "femalePrompt": "Illustrated artistic portrait of a female music listener who embodies this collection's vibe. Mood: confident, passionate, absorbed in music — never sad, melancholic or brooding. Style: graphic novel cover art, painterly, not photorealistic. No text."
       }
 
+      For microScenes: return exactly ${SCENE_COUNT} scenes, the most defining ones.
       For signatureRecordId: the single record that best crystallises the entire persona. Must be an id from the collection snapshot.
       For each microScene's signatureRecordId: the record that best represents that specific sub-scene. Must be an id from the collection snapshot. Each scene should have a different record.
     `;
@@ -119,7 +123,7 @@ export async function POST(request: NextRequest) {
     const signatureCover = signatureResolved?.cover ?? null;
 
     // Resolve per-scene signature records
-    const microScenes = (textData.microScenes ?? []).map((scene: MicroScene) => {
+    const microScenes = (textData.microScenes ?? []).slice(0, SCENE_COUNT).map((scene: MicroScene) => {
       const resolved = resolveRecord(scene.signatureRecordId ?? 0);
       return {
         ...scene,

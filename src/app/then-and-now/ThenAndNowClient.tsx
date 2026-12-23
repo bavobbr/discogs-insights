@@ -34,7 +34,7 @@ export function ThenAndNowClient() {
   const openCrate = (found: DiscogsRelease[], subtitle: string) => setCrate({ releases: found, subtitle });
   const openRecord = (release: DiscogsRelease) => {
     setRecord(release);
-    trackRecordDetailOpen(release.id, release.basic_information.title);
+    trackRecordDetailOpen();
   };
 
   return (

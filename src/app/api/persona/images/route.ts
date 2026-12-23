@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     }
 
     const genAI = new GoogleGenerativeAI(GEMINI_KEY);
-    const imageModel = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-image-preview' });
+    const imageModel = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite-image' });
 
     const FALLBACK_PROMPTS: Record<string, string> = {
       male:   'Illustrated artistic portrait of a male music lover. Mood: confident, passionate, absorbed in music — never sad or brooding. Abstract, painterly style. No text.',
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
         if (!inlineData) return null;
 
         const buffer = Buffer.from(inlineData.data, 'base64');
-        const url = await writePersonaImage(username, suffix, buffer);
+        const url = await writePersonaImage(suffix, buffer);
         console.log(`[Gemini:image:${suffix}] saved → ${url}`);
         return url;
       } catch (e) {

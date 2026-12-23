@@ -97,7 +97,7 @@ export function RecentGrid({ releases, initialCount = 20, step = 10 }: { release
             genres={release.genres}
             styles={release.styles}
             offset={i % 2 !== 0}
-            onClick={() => { setSelectedRelease(release); trackRecordDetailOpen(release.id, release.title); }}
+            onClick={() => { setSelectedRelease(release); trackRecordDetailOpen(); }}
           />
         ))}
       </div>

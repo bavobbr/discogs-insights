@@ -19,7 +19,7 @@ A progressive web application (PWA) built to analyze, visualize, and explore you
 | **Deployment** | [Vercel](https://vercel.com) |
 | **Analytics** | [Vercel Analytics](https://vercel.com/analytics) |
 | **Tooling** | ESLint, PostCSS, [Playwright](https://playwright.dev/) |
-| **Generative AI** | [Google Gemini 2.5 Flash / gemini-3.1-flash-image-preview](https://ai.google.dev/) (Text & Images) |
+| **Generative AI** | [Google Gemini 3.5 Flash-Lite / gemini-3.1-flash-lite-image](https://ai.google.dev/) (Text & Images) |
 | **Storage** | [Vercel KV](https://vercel.com/storage/kv) (personas) · [Vercel Blob](https://vercel.com/storage/blob) (images) |
 
 ---
@@ -52,11 +52,12 @@ A dedicated analytics page for deep-diving into the most significant records in 
 
 ### 🎨 Sonic Persona (AI Insights)
 An immersive, AI-driven analysis of your musical "soul" based on your latest record acquisitions:
-- **Incisive Critique** — Uses **Gemini 2.5 Flash** to generate a sharp, poetic, and professional-critic-toned musical persona (e.g., *"The Belgian Post-Punk Architect"*). The prompt style is modeled on Pitchfork/The Wire editorial voice — no conversational filler.
-- **Dynamic Avatars** — Generates unique masculine and feminine avatars matching your persona's vibe using **gemini-3.1-flash-image-preview**. Image generation includes automatic retry with a minimal safe fallback prompt if the primary AI-generated prompt is refused.
+- **Incisive Critique** — Uses **Gemini 3.5 Flash-Lite** to generate a sharp, poetic, and professional-critic-toned musical persona (e.g., *"The Belgian Post-Punk Architect"*). The prompt style is modeled on Pitchfork/The Wire editorial voice — no conversational filler.
+- **Asks First** — Nothing is sent to Gemini until the visitor presses *Create my persona*. The page says what is sent: artists, titles, genres and styles, never the Discogs username.
+- **Dynamic Avatars** — Generates unique masculine and feminine avatars matching your persona's vibe using **gemini-3.1-flash-lite-image**. Image generation includes automatic retry with a minimal safe fallback prompt if the primary AI-generated prompt is refused.
 - **Micro-Scenes** — Identifies 3 hyper-specific sub-genres or "scenes" in your collection, each with a signature record.
 - **Two-Phase Generation** — Text analysis (fast, returned immediately) and image generation (parallel, separate request) are decoupled so the UI can render persona text while avatars load.
-- **Cloud Persistence** — In production, persona JSON is stored in **Vercel KV** (7-day TTL) and avatar images in **Vercel Blob** (public CDN URLs). In local development the same data falls back to `data/persona/*.json` and `public/images/persona/cache/`.
+- **Cloud Persistence** — In production, persona JSON is stored in **Vercel KV** (7-day TTL) and avatar images in **Vercel Blob** (public CDN URLs with random names, so they do not reveal whose they are). In local development the same data falls back to `data/persona/*.json` and `public/images/persona/cache/`.
 - **1-Hour Cooldown** — Built-in rate limiting ensures the AI doesn't over-analyze your soul too frequently.
 
 ### 🏷️ The Imprint (Label Analytics)
@@ -105,8 +106,8 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
     │   │   │   ├── collection-value/   # Collection value aggregation
     │   │   │   └── sync/               # Collection sync endpoint
     │   │   └── persona/
-    │   │       ├── route.ts            # AI text persona generation (Gemini 2.5 Flash)
-    │   │       └── images/             # AI avatar image generation (gemini-3.1-flash-image-preview)
+    │   │       ├── route.ts            # AI text persona generation (Gemini 3.5 Flash-Lite)
+    │   │       └── images/             # AI avatar image generation (gemini-3.1-flash-lite-image)
     │   ├── decades/        # "Decade Heatmap" visualization page
     │   ├── then-and-now/   # "Then & Now" taste and time travel page
     │   ├── genre/          # "Genre Matrix" drill-down page
@@ -190,6 +191,10 @@ Six hours is the limit in the [Discogs API terms](https://support.discogs.com/hc
 - **Only successes are cached**: a failed request is tried again on the next visit.
 - Next.js' own fetch cache is not used, and in local development (no KV) only the browser cache is active.
 
+### Analytics and Privacy
+
+Google Analytics gets counts and names of page sections only. Never send it usernames, artists, titles or Discogs ids: together they say what someone owns. `tests/e2e/privacy.spec.ts` guards this, and that Gemini is not called without permission.
+
 ### Persona Storage Abstraction
 
 `personaStorage.ts` provides a unified API (`readPersonaData`, `writePersonaData`, `writePersonaImage`) that routes to different backends depending on the environment:
@@ -203,8 +208,8 @@ Route handlers import only from `personaStorage.ts` — no direct `fs`, `kv`, or
 
 ### Sonic Persona Generation Pipeline
 
-1. **POST `/api/persona`** — sends a shuffled 500-record snapshot to **Gemini 2.5 Flash** with a `thinkingBudget` of 1500 tokens. Returns the text persona (title, description, micro-scenes, signature record) immediately and saves a partial result to storage.
-2. **POST `/api/persona/images`** — reads the saved `malePrompt`/`femalePrompt` from storage and calls **gemini-3.1-flash-image-preview** in parallel for both avatars. Each generation gets two attempts: first with the AI-generated prompt, then with a minimal safe fallback prompt if the first is refused. Images are stored via `writePersonaImage` and the final record is updated in storage.
+1. **POST `/api/persona`** — sends a shuffled 500-record snapshot to **Gemini 3.5 Flash-Lite** with a `thinkingBudget` of 1500 tokens. Returns the text persona (title, description, micro-scenes, signature record) immediately and saves a partial result to storage.
+2. **POST `/api/persona/images`** — reads the saved `malePrompt`/`femalePrompt` from storage and calls **gemini-3.1-flash-lite-image** in parallel for both avatars. Each generation gets two attempts: first with the AI-generated prompt, then with a minimal safe fallback prompt if the first is refused. Images are stored via `writePersonaImage` and the final record is updated in storage.
 
 ---
 

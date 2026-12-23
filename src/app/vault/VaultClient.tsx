@@ -95,7 +95,7 @@ export function VaultClient() {
 
   const openRelease = (release: DiscogsRelease, section: string) => {
     setSelectedRelease(release);
-    trackVaultRecordOpen(release.id, release.basic_information.title, section);
+    trackVaultRecordOpen(section);
   };
 
   return (

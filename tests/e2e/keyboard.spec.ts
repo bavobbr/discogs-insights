@@ -31,6 +31,7 @@ for (const [path, text] of Object.entries(READY)) {
     await skipVaultScan(page);
     await page.route('**/api/persona', (route) => route.fulfill({ json: PERSONA }));
     await page.goto(path);
+    if (path === '/persona') await page.getByRole('button', { name: 'Create my persona' }).click();
     await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
     // The genre wheel is drawn; its legend offers the same choices
     const unreachable = await page.locator('[class*="cursor-pointer"]:not(svg *)').evaluateAll((elements) => elements

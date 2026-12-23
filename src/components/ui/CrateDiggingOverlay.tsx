@@ -22,7 +22,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
   useEffect(() => {
-    trackCrateDigOpen(subtitle, releases.length);
+    trackCrateDigOpen(releases.length);
   }, []);
 
   const handleFlip = (dir: 'next' | 'prev') => {
@@ -205,7 +205,7 @@ export function CrateDiggingOverlay({ title = "Crate Digging", subtitle, release
               href={`https://www.discogs.com/release/${currentRelease?.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => trackDiscogsLinkClick(currentRelease?.id, currentRelease?.basic_information.title)}
+              onClick={trackDiscogsLinkClick}
               className="px-6 py-2 bg-primary text-black font-headline font-black uppercase text-xs tracking-widest rounded-full hover:bg-primary/80 transition-colors"
             >
               DISCOGS INFO

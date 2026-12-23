@@ -101,6 +101,7 @@ test('persona page renders the generated profile', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('main').getByText('SYNCED', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Persona Profile' }).click();
+  await page.getByRole('button', { name: 'Create my persona' }).click();
   await expect(page.getByRole('heading', { name: 'The Mock Archivist' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Fixture Folk' })).toBeVisible();
 });

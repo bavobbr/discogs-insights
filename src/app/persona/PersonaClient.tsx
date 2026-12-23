@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDiscogsSync } from '@/context/DiscogsSyncContext';
 import { DiscogsRelease } from '@/lib/discogs';
 import { TopAppBar, BottomNavBar } from '@/components/layout/Navigation';
@@ -34,6 +34,8 @@ interface PersonaData {
   cached?: boolean;
 }
 
+const MAX_RECORDS = 300;
+
 export default function PersonaClient() {
   const { releases, isSyncing, isAuthReady, user, startSync } = useDiscogsSync();
   const [persona, setPersona] = useState<PersonaData | null>(null);
@@ -41,7 +43,7 @@ export default function PersonaClient() {
   const [hasFailed, setHasFailed] = useState(false);
   const [isLoadingImages, setIsLoadingImages] = useState(false);
   const [overlayRelease, setOverlayRelease] = useState<DiscogsRelease | null>(null);
-  const hasTriggered = useRef(false);
+  const [hasAgreed, setHasAgreed] = useState(false); // to send records to Gemini, for this visit to the page
 
   const openRelease = (id?: number) => {
     if (!id) return;
@@ -55,12 +57,6 @@ export default function PersonaClient() {
     }
   }, [isAuthReady, startSync]);
 
-  useEffect(() => {
-    if (!isAuthReady || isSyncing || releases.length === 0 || hasTriggered.current) return;
-    hasTriggered.current = true;
-    generatePersona();
-  }, [releases, isSyncing, isAuthReady]);
-
   const generatePersona = async () => {
     setIsLoadingText(true);
     setHasFailed(false);
@@ -69,7 +65,7 @@ export default function PersonaClient() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          releases: releases.slice(0, 300),
+          releases: releases.slice(0, MAX_RECORDS),
           username: user?.username || 'guest',
         }),
       });
@@ -81,7 +77,7 @@ export default function PersonaClient() {
       setIsLoadingText(false);
 
       if (!data.cached) {
-        trackPersonaGenerated(user?.username || 'guest');
+        trackPersonaGenerated();
       }
 
       if (data.cached && data.imagesReady) return;
@@ -114,7 +110,8 @@ export default function PersonaClient() {
     }
   };
 
-  const isStubMode = !isAuthReady || isSyncing || isLoadingText || !persona;
+  const isCollectionReady = isAuthReady && !isSyncing && releases.length > 0;
+  const isStubMode = isLoadingText || !persona;
   const generationDate = persona ? new Date(persona.lastGenerated) : null;
   const timeSinceGen = generationDate
     ? Math.round((Date.now() - generationDate.getTime()) / (1000 * 60))
@@ -133,6 +130,36 @@ export default function PersonaClient() {
       )}
       <main className="pt-28 pb-32 px-6 max-w-5xl mx-auto space-y-16">
 
+        {/* Nothing goes to Gemini before this is answered */}
+        {!hasAgreed && (
+          <section className="grid md:grid-cols-12 md:items-end gap-10 md:gap-0 animate-in fade-in duration-500">
+            <div className="md:col-span-7 space-y-6">
+              <span className="font-label font-bold text-[10px] tracking-widest uppercase text-primary">Sonic Persona</span>
+              <h2 className="font-headline font-black text-5xl md:text-7xl uppercase tracking-tighter leading-none">Who do your records say you are?</h2>
+              <p className="font-body italic text-xl text-on-surface-variant leading-tight max-w-md">
+                An AI music critic reads {user ? 'your' : 'this demo'} collection, names its archetype and paints its portrait.
+              </p>
+            </div>
+            <div className="md:col-span-6 md:col-start-7 md:-ml-8 md:mt-16 p-8 rounded-xl bg-surface-container-high shadow-[0_20px_40px_rgba(0,0,0,0.4)] space-y-6">
+              <h3 className="font-label font-bold uppercase text-xs tracking-[0.3em] text-tertiary">Before we start</h3>
+              <div className="font-body text-base text-on-surface/80 leading-relaxed space-y-3">
+                <p>
+                  This sends the artists, titles, genres and styles of {releases.length > MAX_RECORDS ? `the ${MAX_RECORDS} newest records` : 'the records'} to <strong className="text-on-surface">Google Gemini</strong>.
+                  {user && ' Your Discogs username is not sent to Google.'}
+                </p>
+                {user && <p>We keep the profile for 7 days. The portraits get a random public web address, without your username.</p>}
+              </div>
+              <button
+                onClick={() => { setHasAgreed(true); generatePersona(); }}
+                disabled={!isCollectionReady}
+                className="w-full bg-linear-45 from-primary to-primary-container text-on-primary-fixed px-8 py-4 font-label font-black uppercase text-xs tracking-widest rounded-xs hover:brightness-110 transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {isCollectionReady ? 'Create my persona' : 'Loading the collection...'}
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* Loading skeleton — nav stays visible, only content area spins */}
         {hasFailed && (
           <div className="py-40 text-center space-y-4">
@@ -140,7 +167,7 @@ export default function PersonaClient() {
             <p className="font-body italic text-lg text-on-surface-variant">Your persona could not be generated right now. Please try again later.</p>
           </div>
         )}
-        {isStubMode && !hasFailed && (
+        {hasAgreed && isStubMode && !hasFailed && (
           <div className="flex flex-col items-center justify-center py-40 space-y-6 text-center animate-in fade-in duration-500">
             <div className="w-12 h-12 border-2 border-primary/20 border-t-primary rounded-full animate-spin-slow" />
             <div className="space-y-2 animate-pulse">
@@ -252,7 +279,6 @@ export default function PersonaClient() {
                       onClick={() => {
                         if (!persona!.cached || Date.now() - generationDate!.getTime() > 60 * 60 * 1000) {
                           trackPersonaRefreshed();
-                          hasTriggered.current = false;
                           setPersona(null);
                           generatePersona();
                         }

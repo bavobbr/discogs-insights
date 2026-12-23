@@ -1,6 +1,9 @@
 /**
  * Typed GA4 event helpers.
  * All calls are no-ops when gtag isn't loaded (SSR, test environments).
+ *
+ * These go to Google, so never include who someone is or what they own: no usernames, artists,
+ * titles or Discogs ids. Counts and names of page sections are fine.
  */
 
 declare global {
@@ -26,28 +29,25 @@ export const trackCollectionLoadComplete = (totalRecords: number) =>
 export const trackInfiniteScrollLoad = (visibleCount: number) =>
   track('infinite_scroll_load', { visible_count: visibleCount });
 
-export const trackRecordDetailOpen = (releaseId: number, title: string) =>
-  track('record_detail_open', { release_id: releaseId, title });
+export const trackRecordDetailOpen = () => track('record_detail_open');
 
 // ─── Crate Digging ────────────────────────────────────────────────────────────
 
-export const trackCrateDigOpen = (subtitle: string, totalReleases: number) =>
-  track('crate_dig_open', { subtitle, total_releases: totalReleases });
+export const trackCrateDigOpen = (totalReleases: number) =>
+  track('crate_dig_open', { total_releases: totalReleases });
 
-export const trackDiscogsLinkClick = (releaseId: number, title: string) =>
-  track('discogs_link_click', { release_id: releaseId, title });
+export const trackDiscogsLinkClick = () => track('discogs_link_click');
 
 // ─── Vault ────────────────────────────────────────────────────────────────────
 
 export const trackVaultScanComplete = (totalScanned: number) =>
   track('vault_scan_complete', { total_scanned: totalScanned });
 
-export const trackVaultRecordOpen = (releaseId: number, title: string, section: string) =>
-  track('vault_record_open', { release_id: releaseId, title, section });
+export const trackVaultRecordOpen = (section: string) =>
+  track('vault_record_open', { section });
 
 // ─── Persona ──────────────────────────────────────────────────────────────────
 
-export const trackPersonaGenerated = (username: string) =>
-  track('persona_generated', { username });
+export const trackPersonaGenerated = () => track('persona_generated');
 
 export const trackPersonaRefreshed = () => track('persona_refreshed');
