@@ -293,3 +293,9 @@ Vinyl Pulse is built around a **premium, tactile, and immersive** aesthetic — 
 - **Capacitor/Android Ready**: UI avoids browser-only hacks, making it straightforward to wrap as a native Android app.
 - **Dark & Alive**: Rich dark palettes with glowing accents (primary orange `#FF4F00`), micro-animations, and glassmorphism surfaces.
 - **Data-Driven but Expressive**: Every visualization is built to feel like an art piece, not a dashboard widget.
+
+---
+
+## 📄 License
+
+The code is available under the [MIT License](LICENSE). The bundled Inter and Geist fonts have their own license, the SIL Open Font License. Collection data and cover images come from Discogs and are not covered.
