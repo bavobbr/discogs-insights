@@ -176,14 +176,18 @@ The end-to-end tests run the real app and API routes against a small invented co
 
 ### Discogs Rate Limiting (Two-Layer Design)
 
-Discogs enforces a hard limit of ~60 requests/minute. The app handles this with two cooperating layers:
+Discogs enforces a hard limit of ~60 requests/minute. It counts per internet address, not per account. The app handles this with two cooperating layers:
 
 | Layer | Location | Mechanism |
 |-------|----------|-----------|
 | **Client queue** (`clientRateLimiter.ts`) | Browser | A tab-scoped FIFO queue. Every Discogs fetch call goes through `enqueueDiscogsRequest`, which spaces requests at a minimum 1200ms interval. This is the primary pacing mechanism. |
 | **Server guard** (`rateLimiter.ts`) | API routes | A fast-fail check — never sleeps. Every account has one turn per second. A request that comes while the turn is taken throws `RateLimitError`, and the route returns HTTP 429 with a `retryAfterMs` body. The client queue catches this and retries after the suggested delay. |
 
-Each logged-in user has their own limit. Requests with the site's own token share one: everything for the demo and for people who only gave a username, and the price checks for everyone. When several of them scan at once, they wait their turn, so a scan takes longer.
+The server guard does count per account: each logged-in user has their own turns, and requests with the site's own token share them: everything for the demo and for people who only gave a username, and the price checks for everyone. When several of them scan at once, they wait their turn, so a scan takes longer.
+
+So the guard does not enforce Discogs' limit exactly. Requests for different accounts that leave from the same server address add up, and can go over it together. Discogs then answers 429, which is passed on to the browser, and the client queue tries again.
+
+The browser cannot call Discogs itself, although the limit would then be per visitor: Discogs asks for a login on every request, also for public data, and those keys must stay on the server.
 
 In production the server guard keeps the turns in **Vercel KV**, so they are shared across serverless function instances. Taking a turn is a single `SET … NX PX` command: with a separate read and write, requests that arrive together would all find the turn free. In local dev it falls back to a `globalThis` Map.
 

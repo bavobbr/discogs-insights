@@ -109,7 +109,7 @@ Once the UI is in place, the Discogs integration introduces a set of genuine arc
 
 ### 1. Rate Limiting Across Concurrent Requests
 
-Discogs allows about 60 requests per minute. The naive assumption is that you can manage this with client-side delays, but two tabs or two visitors know nothing about each other. The next idea, a queue on the server, does not work on a serverless platform like Vercel either: every function instance has its own memory, and a function that waits in line costs money while doing nothing.
+Discogs allows about 60 requests per minute from one internet address. The naive assumption is that you can manage this with client-side delays, but two tabs or two visitors know nothing about each other. The next idea, a queue on the server, does not work on a serverless platform like Vercel either: every function instance has its own memory, and a function that waits in line costs money while doing nothing.
 
 The solution splits the job. **The browser waits, the server only says yes or no.**
 
@@ -130,6 +130,10 @@ flowchart TD
 ```
 
 The turns live in Redis, so all instances see the same ones. The first version had a classic mistake: it read the time of the last request, and then wrote the new one. In a simulation with seven visitors, a quarter of the requests slipped through together, because they all read before anyone wrote. Taking a turn is now a single Redis command that only succeeds if nobody has it (`SET … NX PX 1000`).
+
+One assumption turned out to be wrong: that every logged-in user has their own limit at Discogs. Discogs counts per internet address, so everyone whose requests leave from the same server shares one, whatever account they use. The turns per account keep each account polite, but several accounts can still go over the limit together. Trying again catches that.
+
+Calling Discogs straight from the browser would give every visitor their own limit. But Discogs asks for a login on every request, also for public data, and the keys for that cannot be in a browser. A server that only signs the requests, and lets the browser send them, might solve it. That is untested, and not worth it while few people visit at the same time.
 
 ---
 
@@ -273,8 +277,8 @@ The way out was to **stop asking for access**. A collection that is public on Di
 
 That one change touched more than the login screen:
 
-- **Identity became two questions.** "Whose collection is this?" and "Who is asking Discogs?" used to have the same answer. Now they differ, and the rate limit and currency follow the second one.
-- **The rate limit is shared.** Everyone without a login draws from the same 60 requests per minute. Visitors who are refused wait a slightly random time, or they would all come back at the same moment and be refused together again.
+- **Identity became two questions.** "Whose collection is this?" and "Who is asking Discogs?" used to have the same answer. Now they differ, and the currency follows the second one.
+- **The rate limit is shared.** Everyone without a login takes turns on the site's own account, at one request per second. Visitors who are refused wait a slightly random time, or they would all come back at the same moment and be refused together again.
 - **Some data is only for the owner.** Discogs' estimate of a collection's value is refused for anyone else, so the app calculates its own (see problem 8).
 
 ---
