@@ -68,3 +68,15 @@ test('analytics learns neither who you are nor what you own', async ({ page, use
   await page.getByRole('button', { name: /Seven Small Rooms/ }).first().click({ timeout: 30_000 });
   await expectAnonymous('vault_record_open');
 });
+
+test('portraits that somebody else is waiting for are asked for again', async ({ page }) => {
+  await mockPersona(page);
+  await page.route('**/api/persona', (route) => route.fulfill({ json: { ...PERSONA, imagesReady: false } }));
+  let asked = 0;
+  await page.route('**/api/persona/images', (route) => ++asked === 1
+    ? route.fulfill({ status: 409, json: { error: 'Already being made' } })
+    : route.fulfill({ json: { images: { male: '/images/persona/cache/x_male.png', female: null } } }));
+  await page.goto('/persona');
+  await page.getByRole('button', { name: 'Create my persona' }).click();
+  await expect(page.getByRole('img', { name: 'Masculine Identity' })).toBeVisible();
+});

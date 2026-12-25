@@ -63,6 +63,20 @@ async function fetchFromDiscogs(url: string): Promise<Response> {
   return res;
 }
 
+/** Whose collection to show. Can need another try: a login from before December 2026 is first checked with Discogs. */
+async function fetchViewer(): Promise<{ username?: string; authenticated: boolean }> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch('/api/auth/me');
+    if (res.ok) return res.json();
+    if (res.status === 401) {
+      window.location.replace('/?auth=expired');
+      throw new Error('Discogs login is no longer valid');
+    }
+    if (attempt === 5) throw new Error(`Login check failed: ${res.status}`);
+    await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
+  }
+}
+
 async function fetchCollectionPage(page: number, { generation = 0, force = false } = {}): Promise<CollectionResponse> {
   const url = `/api/discogs/sync?page=${page}&per_page=${COLLECTION_PAGE_SIZE}&generation=${generation}${force ? '&force=true' : ''}`;
   const res = await fetchFromDiscogs(url);
@@ -194,8 +208,7 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
     storedYearsRef.current = loadMasterYears();
     setStoredYears(storedYearsRef.current);
 
-    fetch('/api/auth/me')
-      .then(res => res.json())
+    fetchViewer()
       .then(data => {
         const viewer: Viewer | null = data.username ? { username: data.username, isLoggedIn: data.authenticated } : null;
         // The same person with and without a login gets prices in different currencies
@@ -214,7 +227,8 @@ export function DiscogsSyncProvider({ children }: { children: React.ReactNode })
 
         setUser(viewer);
         setIsAuthReady(true);
-      });
+      })
+      .catch(error => console.error('Login check error:', error));
   }, []);
 
   // Derived values — no extra setState, no cascading re-renders

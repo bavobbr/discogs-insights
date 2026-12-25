@@ -33,12 +33,12 @@ Three ways in. `/api/auth/me` tells the browser which one applies.
 |---|---|---|---|
 | **Demo** | The collection of `DISCOGS_USERNAME` | The site's own token | Nothing |
 | **Username** | Anyone whose collection is public on Discogs | The site's own token | The name, in an HTTP-only cookie |
-| **Login** | The user's own, also when it is private | The user's OAuth 1.0a token | The token, in an HTTP-only cookie |
+| **Login** | The user's own, also when it is private | The user's OAuth 1.0a token | The token, in an encrypted HTTP-only cookie |
 
 - **Username first**: it is the way in we offer first, because it needs no access to anyone's account. A name that is misspelled, private or has no records is explained where it was typed.
 - **Honest about the login**: Discogs has no read-only login, it always gives full access. The app only reads, and says so where people log in. After logging out it links to the page on Discogs where the access can be removed.
 - **Clearly a demo**: every page tells guests whose records they are looking at. Seeing your own leads back to the page you were on. The name shown is `DEMO_OWNER` in `src/lib/demo.ts`: change it together with `DISCOGS_USERNAME`.
-- **Long logins**: every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs. Tokens never reach the browser's JavaScript.
+- **Long logins**: every visit extends the login (up to 400 days), because each new login adds an entry to the user's authorized applications on Discogs. Tokens never reach the browser's JavaScript. The cookie is encrypted with a key made from `DISCOGS_CONSUMER_SECRET`, so nobody can put another username in it. Cookies from before December 2026 were not: Discogs is asked whose they are, and they are replaced without a new login.
 - A login that was cancelled, failed or revoked, or a collection that is no longer public, returns to the demo with a message.
 
 ### ⚡ Pulse Sync Engine
@@ -68,6 +68,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
 - **Two-Phase Generation** — Text analysis (fast, returned immediately) and image generation (parallel, separate request) are decoupled so the UI can render persona text while avatars load.
 - **Cloud Persistence** — In production, persona JSON is stored in **Vercel KV** (7-day TTL) and avatar images in **Vercel Blob** (public CDN URLs with random names, so they do not reveal whose they are). In local development the same data falls back to `data/persona/*.json` and `public/images/persona/cache/`.
 - **1-Hour Cooldown** — Built-in rate limiting ensures the AI doesn't over-analyze your soul too frequently.
+- **Limits on New Personas** — 5 an hour for each internet address, and `PERSONA_DAILY_LIMIT` a day for everyone together. Portraits are made once per persona. Addresses are only stored as a keyed hash, for an hour.
 
 ### 🏷️ The Imprint (Label Analytics)
 - A visualization of your collection's **record label distribution** and **geographical pressing origins**.
@@ -143,6 +144,9 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
         ├── value.ts              # What a record counts for in the Vault
         ├── search.ts             # Search and filters on the homepage
         ├── session.ts            # Who is visiting: the login or username cookie
+        ├── sessionCookie.ts      # Encrypts the login cookie
+        ├── limits.ts             # Limits on new personas, per visitor and per day
+        ├── newestRecords.ts      # Records for a persona, fetched by the server
         ├── demo.ts               # Name of the demo's owner, and where to return after connecting
         ├── oauth.ts              # OAuth 1.0a helpers (request/access token, identity)
         ├── accountCurrency.ts    # Currency of the cheapest copy for sale, per account
@@ -225,15 +229,17 @@ Google Analytics gets counts and names of page sections only. Never send it user
 
 | Asset | Production | Local dev |
 |-------|-----------|-----------|
-| Persona JSON | Vercel KV (`persona:<username>`, 7-day TTL) | `data/persona/<username>.json` |
+| Persona JSON | Vercel KV (`persona:<key>`, 7-day TTL) | `data/persona/<key>.json` |
 | Avatar images | Vercel Blob (`persona/<filename>.png`, public CDN) | `public/images/persona/cache/<filename>.png` |
+
+The key comes from the visitor's own cookies (`getPersonaKey`), never from the request: `v2-demo`, `v2-login-<username>` or `v2-public-<username>`. The last two are kept apart because typing a username proves nothing, and the persona of a login can be about a private collection.
 
 Route handlers import only from `personaStorage.ts` — no direct `fs`, `kv`, or `blob` calls in route files.
 
 ### Sonic Persona Generation Pipeline
 
-1. **POST `/api/persona`** — sends the 300 newest records, shuffled, to **Gemini 3.5 Flash-Lite** with a `thinkingBudget` of 1500 tokens. Returns the text persona (title, description, micro-scenes, signature record) immediately and saves a partial result to storage.
-2. **POST `/api/persona/images`** — reads the saved `malePrompt`/`femalePrompt` from storage and calls **gemini-3.1-flash-lite-image** in parallel for both avatars. Each generation gets two attempts: first with the AI-generated prompt, then with a minimal safe fallback prompt if the first is refused. Images are stored via `writePersonaImage` and the final record is updated in storage.
+1. **POST `/api/persona`** — takes nothing from the request: the server knows who asks from the cookies, and gets the 300 newest records from Discogs itself. Sends those, shuffled, to **Gemini 3.5 Flash-Lite** with a `thinkingBudget` of 1500 tokens. Returns the text persona (title, description, micro-scenes, signature record) immediately and saves a partial result to storage.
+2. **POST `/api/persona/images`** — answers with the portraits if they were made before, or 409 while they are being made. Otherwise reads the saved `malePrompt`/`femalePrompt` from storage and calls **gemini-3.1-flash-lite-image** in parallel for both avatars. Each generation gets two attempts: first with the AI-generated prompt, then with a minimal safe fallback prompt if the first is refused. Images are stored via `writePersonaImage` and the final record is updated in storage.
 
 ---
 
@@ -270,6 +276,7 @@ KV_REST_API_TOKEN=your_kv_rest_api_token
 BLOB_READ_WRITE_TOKEN=your_blob_read_write_token
 
 # --- Optional ---
+PERSONA_DAILY_LIMIT=100  # Most new personas a day, for everyone together
 DEV_LIMIT=500  # Show only the newest records of a collection, up to this many
 ```
 
@@ -303,6 +310,7 @@ Set the following environment variables in your **Vercel project settings**:
 | `KV_REST_API_URL` | Vercel KV REST endpoint — used for the shared cache, rate limiting state and persona JSON storage |
 | `KV_REST_API_TOKEN` | Vercel KV auth token (provisioned automatically when you add a KV store to your project) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob token — used to store persona avatar images on the CDN |
+| `PERSONA_DAILY_LIMIT` | *(Optional)* The most new personas a day for everyone together, to limit what Gemini can cost. 100 when not set. |
 | `DEV_LIMIT` | *(Optional)* The most records to show of a collection, newest first. The pages say so when a collection is cut off. Handy in development, and useful in production too: a browser can store about 3,500 records with their details, and a first scan takes over an hour from about 3,000. |
 
 > **Important**: Remember to add your production callback URL (`https://your-app.vercel.app/api/auth/callback`) to your Discogs application's allowed callback URLs in the developer settings.

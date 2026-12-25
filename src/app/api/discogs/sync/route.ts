@@ -13,18 +13,18 @@ export async function GET(request: NextRequest) {
   const generation = parseInt(searchParams.get('generation') || '0', 10);
   const force = searchParams.get('force') === 'true';
 
-  const auth = await readAuth();
-
-  // Guests all see the same collection, so they share a cached copy. Signed-in users get their own, live.
-  const isCacheable = !auth && perPage === COLLECTION_PAGE_SIZE;
-  if (isCacheable && !force) {
-    const cached = await readCollectionPage(DEFAULT_USERNAME, page, generation);
-    if (cached) {
-      return NextResponse.json(cached, CACHE_HIT);
-    }
-  }
-
   try {
+    const auth = await readAuth();
+
+    // Guests all see the same collection, so they share a cached copy. Signed-in users get their own, live.
+    const isCacheable = !auth && perPage === COLLECTION_PAGE_SIZE;
+    if (isCacheable && !force) {
+      const cached = await readCollectionPage(DEFAULT_USERNAME, page, generation);
+      if (cached) {
+        return NextResponse.json(cached, CACHE_HIT);
+      }
+    }
+
     const data = await fetchCollection(auth, page, perPage);
 
     if (!data) {

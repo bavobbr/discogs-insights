@@ -16,9 +16,8 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid Master ID' }, { status: 400 });
   }
 
-  const auth = await readAuth();
-
   try {
+    const auth = await readAuth();
     const cached = (await readMasterYears([id]))[id];
     if (cached) return NextResponse.json(cached, CACHE_HIT);
 

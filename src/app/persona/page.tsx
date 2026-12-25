@@ -1,12 +1,11 @@
 import PersonaClient from './PersonaClient';
 import { Metadata } from 'next';
-import { readPersonaData } from '@/lib/personaStorage';
+import { DEMO_PERSONA, readPersonaData } from '@/lib/personaStorage';
 
 const BASE = 'https://vinyl-pulse.app';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const defaultUsername = process.env.DISCOGS_USERNAME || 'bavobbr';
-  const persona = await readPersonaData(defaultUsername).catch(() => null);
+  const persona = await readPersonaData(DEMO_PERSONA).catch(() => null);
 
   const title    = persona?.title    ? `${persona.title} | Vinyl Pulse` : 'Sonic Persona | Vinyl Pulse';
   const description = persona?.description

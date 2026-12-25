@@ -1,29 +1,39 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI, Part } from '@google/generative-ai';
-import { readPersonaData, writePersonaData, writePersonaImage } from '@/lib/personaStorage';
+import { NextResponse } from 'next/server';
+import type { Part } from '@google/generative-ai';
+import { discogsErrorResponse } from '@/lib/apiResponses';
+import { getGeminiModel } from '@/lib/gemini';
+import { claim } from '@/lib/limits';
+import { getPersonaKey, readPersonaData, writePersonaData, writePersonaImage } from '@/lib/personaStorage';
+import { readAuth } from '@/lib/session';
 
-const GEMINI_KEY = process.env.GEMINI_KEY;
+const MAX_DURATION_SECONDS = 5 * 60;
 
-export async function POST(request: NextRequest) {
-  if (!GEMINI_KEY) {
+/** The portraits that go with the visitor's own persona. Made once for each persona. */
+export async function POST() {
+  const imageModel = getGeminiModel('gemini-3.1-flash-lite-image');
+  if (!imageModel) {
     return NextResponse.json({ error: 'Gemini API key not configured' }, { status: 500 });
   }
 
   try {
-    const { username = 'guest' } = await request.json() as { username?: string };
+    const key = getPersonaKey(await readAuth());
 
-    const existingData = await readPersonaData(username);
+    const existingData = await readPersonaData(key);
     if (!existingData) {
       return NextResponse.json({ error: 'No persona found — generate text persona first' }, { status: 400 });
     }
+
+    if (existingData.imagesReady) return NextResponse.json({ images: existingData.images });
 
     const { malePrompt, femalePrompt } = existingData;
     if (!malePrompt || !femalePrompt) {
       return NextResponse.json({ error: 'No prompts found — generate text persona first' }, { status: 400 });
     }
 
-    const genAI = new GoogleGenerativeAI(GEMINI_KEY);
-    const imageModel = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite-image' });
+    // Named after this persona, so a new one does not have to wait for the claim on the old one
+    if (!(await claim(`persona:images:${key}:${existingData.lastGenerated}`, MAX_DURATION_SECONDS))) {
+      return NextResponse.json({ error: 'Already being made' }, { status: 409 });
+    }
 
     const FALLBACK_PROMPTS: Record<string, string> = {
       male:   'Illustrated artistic portrait of a male music lover. Mood: confident, passionate, absorbed in music — never sad or brooding. Abstract, painterly style. No text.',
@@ -79,7 +89,7 @@ export async function POST(request: NextRequest) {
       }
     };
 
-    console.log(`[Gemini:image] → starting parallel generation for ${username}`);
+    console.log(`[Gemini:image] → starting parallel generation for ${key}`);
     const imageT0 = Date.now();
     const [maleUrl, femaleUrl] = await Promise.all([
       generateImage(malePrompt as string, 'male'),
@@ -88,12 +98,11 @@ export async function POST(request: NextRequest) {
     console.log(`[Gemini:image] ← both done in ${Date.now() - imageT0}ms`);
 
     const updated = { ...existingData, images: { male: maleUrl, female: femaleUrl }, imagesReady: true };
-    await writePersonaData(username, updated);
+    await writePersonaData(key, updated);
 
     return NextResponse.json({ images: { male: maleUrl, female: femaleUrl } });
 
   } catch (error) {
-    console.error('Persona Image Generation Error:', error);
-    return NextResponse.json({ error: 'Failed to generate images' }, { status: 500 });
+    return discogsErrorResponse(error, 'Persona images');
   }
 }

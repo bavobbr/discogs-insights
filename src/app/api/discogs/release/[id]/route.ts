@@ -17,9 +17,8 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid Release ID' }, { status: 400 });
   }
 
-  const auth = await readAuth();
-
   try {
+    const auth = await readAuth();
     const currency = await getAccountCurrency(auth);
     const cached = (await readReleaseDetails([id], currency))[id];
     if (cached) return NextResponse.json(cached, CACHE_HIT);

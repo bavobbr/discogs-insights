@@ -1,6 +1,7 @@
 /** Stand-in for api.discogs.com. Started by playwright.config.ts. */
 import { createServer } from 'node:http';
 import { PAGE_SIZE, RECORDS, SUGGESTED } from './collection.mjs';
+import { handleGemini, prompts } from './mock-gemini.mjs';
 import { handleKv } from './mock-kv.mjs';
 
 const PORT = Number(process.env.MOCK_DISCOGS_PORT);
@@ -29,7 +30,7 @@ const toRelease = (r) => ({
 });
 
 /** Calls that reached "Discogs", per app server: each uses its own prefix. @type {Record<string, string[]>} */
-const calls = { plain: [], cached: [] };
+const calls = { plain: [], cached: [], persona: [] };
 
 /** Masters whose first request fails, with that status. @type {Map<string, number>} */
 const failOnce = new Map([['/masters/9001', 500], ['/masters/9002', 429]]);
@@ -92,11 +93,18 @@ createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     return json(200, handleKv(JSON.parse(body), req.headers['upstash-encoding'] === 'base64'));
   }
-  const [, server, path] = url.pathname.match(/^\/(plain|cached)(\/.*)$/) ?? [];
+  if (url.pathname === '/gemini/prompts') return json(200, prompts);
+  if (url.pathname.startsWith('/gemini/')) {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    return json(200, handleGemini(url.pathname, JSON.parse(body)));
+  }
+  const [, server, path] = url.pathname.match(/^\/(plain|cached|persona)(\/.*)$/) ?? [];
   if (!server) return json(404, { message: 'Not mocked' });
   if (path === '/calls') return json(200, calls[server]);
-  if (path === '/oauth/identity') return json(200, { username: 'mock-user' });
   if (req.headers.authorization?.includes('oauth_token="revoked"')) return json(401, { message: 'Invalid token.' });
+  if (req.headers.authorization?.includes('oauth_token="unlucky"')) return json(503, { message: 'Mocked failure' });
+  if (path === '/oauth/identity') return json(200, { username: 'mock-user' });
 
   calls[server].push(path);
   // Only accounts with seller settings get price suggestions, and most users are no sellers

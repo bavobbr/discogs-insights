@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readMasterYears, readPriceSuggestions, readReleaseDetails } from '@/lib/discogsCache';
 import { BULK_LIMIT } from '@/lib/cachePolicy';
 import { getAccountCurrency } from '@/lib/accountCurrency';
+import { discogsErrorResponse } from '@/lib/apiResponses';
 import { readAuth } from '@/lib/session';
 
 /**
@@ -20,5 +21,9 @@ export async function GET(request: NextRequest) {
   }
   if (type === 'master') return NextResponse.json(await readMasterYears(ids));
   if (type === 'price') return NextResponse.json(await readPriceSuggestions(ids));
-  return NextResponse.json(await readReleaseDetails(ids, await getAccountCurrency(await readAuth())));
+  try {
+    return NextResponse.json(await readReleaseDetails(ids, await getAccountCurrency(await readAuth())));
+  } catch (error) {
+    return discogsErrorResponse(error, 'Cached');
+  }
 }

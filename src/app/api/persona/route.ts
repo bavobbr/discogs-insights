@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { readPersonaData, writePersonaData } from '@/lib/personaStorage';
-import { DiscogsRelease } from '@/lib/discogs';
-
-const GEMINI_KEY = process.env.GEMINI_KEY;
+import { discogsErrorResponse } from '@/lib/apiResponses';
+import { getGeminiModel } from '@/lib/gemini';
+import { getVisitorKey, isWithinLimit } from '@/lib/limits';
+import { getNewestRecords } from '@/lib/newestRecords';
+import { PERSONA_RECORDS } from '@/lib/persona';
+import { getPersonaKey, readPersonaData, writePersonaData } from '@/lib/personaStorage';
+import { readAuth } from '@/lib/session';
 
 // Cooldown period: 1 hour in milliseconds
 const COOLDOWN_MS = 60 * 60 * 1000;
+
+// New personas only: one that is still there costs nothing. The portraits come with these, once each.
+const HOUR_SECONDS = 60 * 60;
+const HOURLY_PER_VISITOR = 5;
+const DAILY_FOR_EVERYONE = Number(process.env.PERSONA_DAILY_LIMIT) || 100;
 
 // The page shows them in one row. Gemini is asked for this many; any extra are dropped.
 const SCENE_COUNT = 3;
@@ -22,52 +29,45 @@ interface GeminiTextResponse {
   [key: string]: unknown;
 }
 
+const tooMany = () => NextResponse.json({ error: 'Too many new personas, try again later' }, { status: 429 });
+
+/** The persona of whoever asks. Takes nothing from the request itself: that could name anyone, and any records. */
 export async function POST(request: NextRequest) {
-  if (!GEMINI_KEY) {
+  const textModel = getGeminiModel('gemini-3.5-flash-lite');
+  if (!textModel) {
     return NextResponse.json({ error: 'Gemini API key not configured' }, { status: 500 });
   }
 
   try {
-    const { releases, username: rawUsername } = await request.json() as {
-      releases: DiscogsRelease[];
-      username?: string;
-    };
-    const username = rawUsername || process.env.DISCOGS_USERNAME || 'guest';
-
-    if (!releases || !Array.isArray(releases) || releases.length === 0) {
-      return NextResponse.json({ error: 'No releases provided' }, { status: 400 });
-    }
+    const auth = await readAuth();
+    const key = getPersonaKey(auth);
 
     // 1. Check Cooldown — return cached result immediately if fresh enough
-    const existing = await readPersonaData(username);
+    const existing = await readPersonaData(key);
     if (existing) {
       const lastGenerated = new Date(existing.lastGenerated).getTime();
       if (Date.now() - lastGenerated < COOLDOWN_MS) {
-        console.log(`[Persona] Cooldown active for ${username}. Returning cached result.`);
+        console.log(`[Persona] Cooldown active for ${key}. Returning cached result.`);
         return NextResponse.json({ ...existing, cached: true });
       }
     }
 
+    if (!(await isWithinLimit(`persona:visitor:${getVisitorKey(request.headers)}`, HOURLY_PER_VISITOR, HOUR_SECONDS))) return tooMany();
+
     // 2. Text Analysis with Gemini (fast phase — returned to client immediately)
     const devLimit = process.env.DEV_LIMIT ? parseInt(process.env.DEV_LIMIT, 10) : Infinity;
-    const snapshotCap = Math.min(500, devLimit);
-    // Shuffle before slicing so the snapshot is representative across the full collection,
-    // not just the most-recently-added records (Discogs default sort order).
-    const shuffled = [...releases].sort(() => Math.random() - 0.5);
-    const analysisSnapshot = shuffled.slice(0, snapshotCap).map((r: DiscogsRelease) => ({
+    const releases = await getNewestRecords(auth, Math.min(PERSONA_RECORDS, devLimit));
+    if (releases.length === 0) {
+      return NextResponse.json({ error: 'No records in this collection' }, { status: 422 });
+    }
+    // Shuffled, so the order they were added in does not weigh in the analysis
+    const analysisSnapshot = [...releases].sort(() => Math.random() - 0.5).map(r => ({
       id: r.id,
       artist: r.basic_information.artists.map(a => a.name).join(', '),
       title: r.basic_information.title,
       genres: r.basic_information.genres,
       styles: r.basic_information.styles,
     }));
-
-    const genAI = new GoogleGenerativeAI(GEMINI_KEY);
-    // thinkingBudget limits chain-of-thought reasoning — cuts latency for structured JSON tasks.
-    const textModel = genAI.getGenerativeModel(
-      { model: 'gemini-3.5-flash-lite' },
-      { apiVersion: 'v1beta' }
-    );
 
     const textPrompt = `
       Analyze this record collection metadata.
@@ -95,10 +95,17 @@ export async function POST(request: NextRequest) {
       For each microScene's signatureRecordId: the record that best represents that specific sub-scene. Must be an id from the collection snapshot. Each scene should have a different record.
     `;
 
-    console.log(`[Gemini:text] → sending prompt for ${username} (${analysisSnapshot.length} releases, cap=${snapshotCap})`);
+    // Counted last, so only what really goes to Gemini uses it up
+    if (!(await isWithinLimit('persona:everyone', DAILY_FOR_EVERYONE, 24 * HOUR_SECONDS))) {
+      console.warn('[Persona] Daily limit reached');
+      return tooMany();
+    }
+
+    console.log(`[Gemini:text] → sending prompt for ${key} (${analysisSnapshot.length} releases)`);
     const textT0 = Date.now();
     const textResult = await textModel.generateContent({
       contents: [{ role: 'user', parts: [{ text: textPrompt }] }],
+      // thinkingBudget limits chain-of-thought reasoning — cuts latency for structured JSON tasks.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       generationConfig: { thinkingConfig: { thinkingBudget: 1500 } } as any,
     });
@@ -106,7 +113,7 @@ export async function POST(request: NextRequest) {
     const textData = JSON.parse(textResult.response.text().match(/\{[\s\S]*\}/)![0]) as GeminiTextResponse;
 
     // Build a lookup map for O(1) resolution
-    const releaseById = new Map(releases.map((r: DiscogsRelease) => [r.id, r]));
+    const releaseById = new Map(releases.map(r => [r.id, r]));
 
     const resolveRecord = (id: number) => {
       const match = releaseById.get(id);
@@ -143,12 +150,11 @@ export async function POST(request: NextRequest) {
     };
 
     // Save partial result so the images endpoint can read the prompts
-    await writePersonaData(username, partialPersona as Parameters<typeof writePersonaData>[1]);
+    await writePersonaData(key, partialPersona as Parameters<typeof writePersonaData>[1]);
 
     return NextResponse.json(partialPersona);
 
   } catch (error) {
-    console.error('Persona Text Generation Error:', error);
-    return NextResponse.json({ error: 'Failed to generate persona' }, { status: 500 });
+    return discogsErrorResponse(error, 'Persona');
   }
 }

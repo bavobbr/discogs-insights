@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loginCookie } from './fixtures';
 import { RECORDS, SUGGESTED, TOTAL } from './collection.mjs';
 
 // The cache all visitors share. Runs on a second app server that has the key-value store switched on.
@@ -78,8 +78,7 @@ test('a failed year lookup is not remembered as "no year"', async ({ request }) 
 
 test('prices in different currencies are kept apart', async ({ playwright, baseURL }) => {
   const cachedFor = async (username: string) => {
-    const session = JSON.stringify({ token: 't', secret: 's', username });
-    const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Cookie: `discogs_session=${encodeURIComponent(session)}` } });
+    const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Cookie: loginCookie(username) } });
     const me = await context.get('/api/auth/me'); // looks up the currency of the account
     const cookie = me.headers()['set-cookie'].split(';')[0];
     const details = await (await context.get('/api/discogs/cached?type=release&ids=104', { headers: { Cookie: cookie } })).json();

@@ -6,7 +6,7 @@
  *   - Image PNGs → Vercel Blob (binary CDN, designed for large files)
  *
  * Local dev (no KV_REST_API_URL / BLOB_READ_WRITE_TOKEN):
- *   - JSON data  → data/persona/{username}.json  (filesystem)
+ *   - JSON data  → data/persona/{key}.json       (filesystem)
  *   - Image PNGs → public/images/persona/cache/  (served as /images/persona/cache/...)
  *
  * Routes import only from this file — no fs/blob/kv calls in route handlers.
@@ -15,6 +15,7 @@
 import { randomUUID } from 'crypto';
 import path from 'path';
 import fs from 'fs/promises';
+import type { DiscogsAuth } from './discogs';
 import { kv } from './kv';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -34,6 +35,23 @@ export interface PersonaData {
   [key: string]: unknown;
 }
 
+// ─── Whose persona ────────────────────────────────────────────────────────────
+
+/**
+ * Where a persona is stored. Only getPersonaKey makes these, from the visitor's own cookies, never from
+ * what a request says. A login and a typed username are kept apart: typing a name proves nothing,
+ * and the persona of a login can be about a private collection.
+ */
+export type PersonaKey = string & { readonly __brand: 'PersonaKey' };
+
+export const DEMO_PERSONA = 'v2-demo' as PersonaKey;
+
+export function getPersonaKey(auth?: DiscogsAuth): PersonaKey {
+  if (!auth?.username) return DEMO_PERSONA;
+  // Encoded, because it becomes a file name. Discogs ignores case in usernames.
+  return `v2-${auth.method === 'oauth' ? 'login' : 'public'}-${encodeURIComponent(auth.username.toLowerCase())}` as PersonaKey;
+}
+
 // ─── Environment detection ─────────────────────────────────────────────────────
 
 const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
@@ -46,16 +64,16 @@ const LOCAL_IMAGE_PATH = '/images/persona/cache'; // URL path for local images
 
 // ─── JSON (persona data) ──────────────────────────────────────────────────────
 
-export async function readPersonaData(username: string): Promise<PersonaData | null> {
+export async function readPersonaData(key: PersonaKey): Promise<PersonaData | null> {
   if (kv) {
-    return kv.get<PersonaData>(`${KV_PREFIX}${username}`);
+    return kv.get<PersonaData>(`${KV_PREFIX}${key}`);
   }
 
   if (useBlob) {
     try {
       const { list } = await import('@vercel/blob');
-      const { blobs } = await list({ prefix: `${BLOB_FOLDER}/${username}.json` });
-      const blob = blobs.find(b => b.pathname === `${BLOB_FOLDER}/${username}.json`);
+      const { blobs } = await list({ prefix: `${BLOB_FOLDER}/${key}.json` });
+      const blob = blobs.find(b => b.pathname === `${BLOB_FOLDER}/${key}.json`);
       if (!blob) return null;
       const res = await fetch(blob.url);
       if (!res.ok) return null;
@@ -67,23 +85,23 @@ export async function readPersonaData(username: string): Promise<PersonaData | n
 
   // Filesystem fallback (local dev only)
   try {
-    const raw = await fs.readFile(path.join(LOCAL_DATA_DIR, `${username}.json`), 'utf8');
+    const raw = await fs.readFile(path.join(LOCAL_DATA_DIR, `${key}.json`), 'utf8');
     return JSON.parse(raw) as PersonaData;
   } catch {
     return null;
   }
 }
 
-export async function writePersonaData(username: string, data: PersonaData): Promise<void> {
+export async function writePersonaData(key: PersonaKey, data: PersonaData): Promise<void> {
   if (kv) {
     // TTL of 7 days — persona regenerates via the 1-hour cooldown anyway
-    await kv.set(`${KV_PREFIX}${username}`, data, { ex: 60 * 60 * 24 * 7 });
+    await kv.set(`${KV_PREFIX}${key}`, data, { ex: 60 * 60 * 24 * 7 });
     return;
   }
 
   if (useBlob) {
     const { put } = await import('@vercel/blob');
-    await put(`${BLOB_FOLDER}/${username}.json`, JSON.stringify(data), {
+    await put(`${BLOB_FOLDER}/${key}.json`, JSON.stringify(data), {
       access: 'public',
       contentType: 'application/json',
       addRandomSuffix: false,
@@ -95,7 +113,7 @@ export async function writePersonaData(username: string, data: PersonaData): Pro
   // Filesystem fallback (local dev only)
   await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
   await fs.writeFile(
-    path.join(LOCAL_DATA_DIR, `${username}.json`),
+    path.join(LOCAL_DATA_DIR, `${key}.json`),
     JSON.stringify(data, null, 2)
   );
 }

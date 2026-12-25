@@ -9,6 +9,7 @@ import { DemoNote } from '@/components/ui/DemoNote';
 import { DEMO_OWNER } from '@/lib/demo';
 import { SharePersonaButton } from '@/components/ui/SharePersonaButton';
 import Image from 'next/image';
+import { PERSONA_RECORDS } from '@/lib/persona';
 import { pressable } from '@/lib/pressable';
 import { trackPersonaGenerated, trackPersonaRefreshed } from '@/lib/analytics';
 
@@ -36,7 +37,8 @@ interface PersonaData {
   cached?: boolean;
 }
 
-const MAX_RECORDS = 300;
+const PORTRAIT_ATTEMPTS = 12;
+const PORTRAIT_RETRY_MS = 5000;
 
 export default function PersonaClient() {
   const { releases, isSyncing, isAuthReady, user, startSync } = useDiscogsSync();
@@ -63,14 +65,8 @@ export default function PersonaClient() {
     setIsLoadingText(true);
     setHasFailed(false);
     try {
-      const res = await fetch('/api/persona', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          releases: releases.slice(0, MAX_RECORDS),
-          username: user?.username || 'guest',
-        }),
-      });
+      // The server knows who is asking, and gets the records from Discogs itself
+      const res = await fetch('/api/persona', { method: 'POST' });
 
       if (!res.ok) throw new Error(`Persona request failed: ${res.status}`);
 
@@ -83,7 +79,7 @@ export default function PersonaClient() {
       }
 
       if (data.cached && data.imagesReady) return;
-      generateImages(user?.username || 'guest');
+      generateImages();
 
     } catch (error) {
       console.error('Persona generation error:', error);
@@ -92,14 +88,15 @@ export default function PersonaClient() {
     }
   };
 
-  const generateImages = async (username: string) => {
+  const generateImages = async () => {
     setIsLoadingImages(true);
     try {
-      const res = await fetch('/api/persona/images', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username }),
-      });
+      let res = await fetch('/api/persona/images', { method: 'POST' });
+      // 409: they are being made for somebody else, who asked for the same persona just before
+      for (let attempt = 1; res.status === 409 && attempt < PORTRAIT_ATTEMPTS; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, PORTRAIT_RETRY_MS));
+        res = await fetch('/api/persona/images', { method: 'POST' });
+      }
 
       if (res.ok) {
         const { images } = await res.json();
@@ -147,7 +144,7 @@ export default function PersonaClient() {
               <h3 className="font-label font-bold uppercase text-xs tracking-[0.3em] text-tertiary">Before we start</h3>
               <div className="font-body text-base text-on-surface/80 leading-relaxed space-y-3">
                 <p>
-                  This sends the artists, titles, genres and styles of {releases.length > MAX_RECORDS ? `the ${MAX_RECORDS} newest records` : 'the records'} to <strong className="text-on-surface">Google Gemini</strong>.
+                  This sends the artists, titles, genres and styles of {releases.length > PERSONA_RECORDS ? `the ${PERSONA_RECORDS} newest records` : 'the records'} to <strong className="text-on-surface">Google Gemini</strong>.
                   {user && ' Your Discogs username is not sent to Google.'}
                 </p>
                 {user && <p>We keep the profile for 7 days. The portraits get a random public web address, without your username.</p>}

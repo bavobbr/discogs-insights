@@ -1,10 +1,20 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { sealSession } from '../../src/lib/sessionCookie';
 import { prices } from './collection.mjs';
 
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** The login cookie as the app itself writes it. The secret is in playwright.config.ts. */
+export const loginValue = (username: string, token = 'mock-token') =>
+  sealSession({ token, secret: 'mock-secret', username }, 'mock-secret');
+export const loginCookie = (username: string, token?: string) => `discogs_session=${loginValue(username, token)}`;
+
+/** The cookie as it was until December 2026: readable, and anyone could write one. */
+export const oldLoginValue = (username: string, token = 'mock-token') =>
+  encodeURIComponent(JSON.stringify({ token, secret: 'mock-secret', username }));
 
 /**
  * Keeps a page offline (only the app itself is reachable; images become one pixel)
@@ -33,8 +43,7 @@ export const test = base.extend<{ username: string | null; scanPrices: boolean }
   },
   page: async ({ page, context, username, scanPrices, baseURL }, use) => {
     if (username) {
-      const session = JSON.stringify({ token: 'mock-token', secret: 'mock-secret', username });
-      await context.addCookies([{ name: 'discogs_session', value: encodeURIComponent(session), url: baseURL!, httpOnly: true }]);
+      await context.addCookies([{ name: 'discogs_session', value: loginValue(username), url: baseURL!, httpOnly: true }]);
     }
     await isolate(page);
     if (!scanPrices) await page.route('**/api/discogs/cached?type=price*', (route) => route.fulfill({ json: prices() }));

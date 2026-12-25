@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const APP_PORT = 3100;
 const CACHED_APP_PORT = 3101;
 const LIMITED_APP_PORT = 3102;
+const PERSONA_APP_PORT = 3103;
 const MOCK_PORT = 4010;
 const MOCK_URL = `http://127.0.0.1:${MOCK_PORT}`;
 
@@ -68,6 +69,20 @@ export default defineConfig({
       command: `npm run start -- -p ${LIMITED_APP_PORT}`,
       wait: { stdout: /Ready in/ },
       env: { ...appEnv, DEV_LIMIT: '4' },
+    },
+    // The same build with a fake Gemini, and few personas a day (see persona.spec.ts)
+    {
+      command: `npm run start -- -p ${PERSONA_APP_PORT}`,
+      wait: { stdout: /Ready in/ },
+      env: {
+        ...appEnv,
+        DISCOGS_API_URL: `${MOCK_URL}/persona`,
+        GEMINI_KEY: 'mock-gemini-key',
+        GEMINI_API_URL: `${MOCK_URL}/gemini`,
+        KV_REST_API_URL: `${MOCK_URL}/kv`,
+        KV_REST_API_TOKEN: 'mock-token',
+        PERSONA_DAILY_LIMIT: '16',
+      },
     },
   ],
 });

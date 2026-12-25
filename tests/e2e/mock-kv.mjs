@@ -25,6 +25,12 @@ function run([name, ...args]) {
       });
       return 'OK';
     }
+    case 'INCR': {
+      const key = String(args[0]);
+      const value = Number(get(key) ?? 0) + 1;
+      store.set(key, { value: String(value), expiresAt: get(key) === null ? Infinity : store.get(key)?.expiresAt ?? Infinity });
+      return value;
+    }
     default: throw new Error(`Not mocked: ${name}`);
   }
 }

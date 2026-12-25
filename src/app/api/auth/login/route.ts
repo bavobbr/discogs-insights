@@ -3,15 +3,16 @@ import { cookies } from 'next/headers';
 import { getRequestToken } from '@/lib/oauth';
 import { redirectTo } from '@/lib/apiResponses';
 import { getReturnPage } from '@/lib/demo';
+import { LoginRevokedError } from '@/lib/discogs';
 import { readSession } from '@/lib/session';
 
 export async function GET(request: NextRequest) {
   const returnPage = getReturnPage(new URL(request.url).searchParams.get('from'));
 
-  // Already signed in: a new login would only add another entry to the user's Discogs applications
-  if (await readSession()) return redirectTo(returnPage);
-
   try {
+    // Already signed in: a new login would only add another entry to the user's Discogs applications
+    if (await hasLogin()) return redirectTo(returnPage);
+
     const { oauth_token, oauth_token_secret } = await getRequestToken();
 
     // Store the request token secret in a cookie for the callback phase
@@ -29,5 +30,15 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Login error:', error);
     return redirectTo('/?auth=failed');
+  }
+}
+
+/** A login that was revoked on Discogs is no login: this is how to get a new one. */
+async function hasLogin(): Promise<boolean> {
+  try {
+    return !!(await readSession());
+  } catch (error) {
+    if (error instanceof LoginRevokedError) return false;
+    throw error;
   }
 }

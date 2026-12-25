@@ -1,8 +1,11 @@
 import { cookies } from 'next/headers';
-import type { DiscogsAuth } from './discogs';
+import { LoginRevokedError, type DiscogsAuth } from './discogs';
+import { getIdentity } from './oauth';
+import { enqueueDiscogsRequest } from './rateLimiter';
+import { openSession, readUnsealedSession, sealSession, type Session } from './sessionCookie';
 
 /**
- * The Discogs login, kept in an HTTP-only cookie.
+ * The Discogs login, kept in an HTTP-only cookie that only this server can read or write (see sessionCookie.ts).
  *
  * Every new login adds another entry to the user's list of authorized applications on Discogs,
  * so a login is kept as long as possible: 400 days is the most browsers allow, and every visit
@@ -22,26 +25,37 @@ const cookieOptions = {
   maxAge: MAX_AGE_SECONDS,
 } as const;
 
-export interface Session {
-  token: string;
-  secret: string;
-  username: string;
-}
-
+/** Throws when an old cookie could not be checked: LoginRevokedError if it is no longer valid, others are worth a retry. */
 export async function readSession(): Promise<Session | null> {
   const value = (await cookies()).get(COOKIE)?.value;
-  if (!value) return null;
-  try {
-    const { token, secret, username } = JSON.parse(value);
-    return token && secret && username ? { token, secret, username } : null;
-  } catch {
-    return null;
-  }
+  const consumerSecret = process.env.DISCOGS_CONSUMER_SECRET;
+  if (!value || !consumerSecret) return null;
+  const unsealed = readUnsealedSession(value);
+  return unsealed ? upgradeSession(unsealed) : openSession(value, consumerSecret);
 }
 
-export async function writeSession({ token, secret, username }: Session): Promise<void> {
-  (await cookies()).set(COOKIE, JSON.stringify({ token, secret, username }), cookieOptions);
+/**
+ * Cookies from before December 2026 were not sealed. Throwing them away would make people log in again,
+ * and add another entry to their Discogs applications. So Discogs says whose it is, and it is replaced.
+ * Can go in February 2028: by then the last one has expired.
+ */
+async function upgradeSession({ token, secret }: Session): Promise<Session> {
+  // Anyone can write such a cookie, so all of them together share one turn per second
+  const res = await enqueueDiscogsRequest('old-logins', () => getIdentity(token, secret));
+  if (res.status === 401) throw new LoginRevokedError('Discogs login is no longer valid');
+  if (!res.ok) throw new Error(`Could not check an old login: ${res.status}`);
+  const { username } = await res.json();
+  const session = { token, secret, username };
+  await writeSession(session);
+  return session;
 }
+
+export async function writeSession(session: Session): Promise<void> {
+  (await cookies()).set(COOKIE, sealSession(session, process.env.DISCOGS_CONSUMER_SECRET!), cookieOptions);
+}
+
+/** Whether there is a login to end. Does not check it. */
+export const hasSessionCookie = async (): Promise<boolean> => (await cookies()).has(COOKIE);
 
 export async function readPublicUsername(): Promise<string | undefined> {
   return (await cookies()).get(PUBLIC_COOKIE)?.value;

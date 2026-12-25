@@ -94,7 +94,8 @@ export async function getAccessToken(oauthToken: string, oauthTokenSecret: strin
   };
 }
 
-export async function getIdentity(token: string, secret: string) {
+/** Whose login this is. The body has the username; what a refusal means is up to the caller. */
+export async function getIdentity(token: string, secret: string): Promise<Response> {
   validateConfig();
   const nonce = Math.random().toString(36).substring(2);
   const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -108,18 +109,13 @@ export async function getIdentity(token: string, secret: string) {
     `oauth_token="${token}"`
   ].join(', ');
 
-  const res = await fetch(`${API_URL}/oauth/identity`, {
+  return fetch(`${API_URL}/oauth/identity`, {
     headers: {
       'Authorization': authHeader,
       'User-Agent': 'VinylPulse/1.0',
     },
+    cache: 'no-store',
   });
-
-  if (!res.ok) {
-    throw new Error('Failed to get identity');
-  }
-
-  return res.json();
 }
 
 /**

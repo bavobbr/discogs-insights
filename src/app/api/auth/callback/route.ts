@@ -19,7 +19,9 @@ export async function GET(request: NextRequest) {
   try {
     // 3rd Leg: Exchange request token for access token
     const { oauth_token: token, oauth_token_secret: secret } = await getAccessToken(requestToken, requestSecret, verifier);
-    const { username } = await getIdentity(token, secret);
+    const identity = await getIdentity(token, secret);
+    if (!identity.ok) throw new Error(`Failed to get identity: ${identity.status}`);
+    const { username } = await identity.json();
 
     await writeSession({ token, secret, username });
     await clearPublicUsername();
