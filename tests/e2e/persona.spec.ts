@@ -9,6 +9,7 @@ import { RECORDS } from './collection.mjs';
 
 const APP = 'http://127.0.0.1:3103';
 const promptsSent = async (): Promise<{ kind: string; prompt: string }[]> => (await fetch('http://127.0.0.1:4010/gemini/prompts')).json();
+const FORGED = 'title=Forged&description=Forged&username=persona-owner&image=https%3A%2F%2Fexample.com%2Fforged.png';
 const publicCookie = (username: string) => `discogs_public_username=${username}`;
 
 let visitors = 0;
@@ -71,6 +72,34 @@ test('no portraits of someone else, by naming them', async ({ playwright }) => {
   const before = (await promptsSent()).length;
   expect((await stranger.post('/api/persona/images', { data: { username: 'persona-owner' } })).status()).toBe(400);
   expect(await promptsSent()).toHaveLength(before);
+});
+
+test('the share image shows your own persona, and nothing from the address', async ({ playwright }) => {
+  const [owner, stranger, guest] = [await visit(playwright, loginCookie('persona-owner')), await visit(playwright, loginCookie('persona-stranger')), await visit(playwright)];
+  const mine = await owner.get('/api/persona/card');
+  expect(mine.headers()['content-type']).toBe('image/png');
+  // The same address is another image for someone else, so nobody in between may keep it
+  expect(mine.headers()['cache-control']).toContain('no-store');
+  expect((await stranger.get('/api/persona/card')).status()).toBe(404);
+
+  const demo = await (await guest.get('/api/persona/card')).body();
+  expect(demo.equals(await mine.body())).toBe(false);
+  expect((await (await guest.get(`/api/persona/card?${FORGED}`)).body()).equals(demo)).toBe(true);
+  // What link previews show is always the demo, whoever asks
+  expect((await (await owner.get(`/api/og?type=persona&${FORGED}`)).body()).equals(demo)).toBe(true);
+});
+
+test('a long text is cut off on the share image, instead of filling it', async ({ playwright }) => {
+  const visitor = await visit(playwright, loginCookie('persona-writer'));
+  const cardWith = async (description: string) => {
+    const persona = { title: 'The Writer', description, microScenes: [], images: { male: null, female: null }, imagesReady: true, lastGenerated: new Date().toISOString() };
+    await fetch('http://127.0.0.1:4010/kv', { method: 'POST', body: JSON.stringify(['SET', 'persona:v2-login-persona-writer', JSON.stringify(persona)]) });
+    return (await visitor.get('/api/persona/card')).body();
+  };
+  const start = 'An incisive review of the profile. '.repeat(8);
+  const card = await cardWith(start + 'One ending. '.repeat(20));
+  expect((await cardWith(start + 'Quite another ending. '.repeat(20))).equals(card)).toBe(true);
+  expect((await cardWith('Another start. ' + start)).equals(card)).toBe(false);
 });
 
 test('a private collection stays private', async ({ playwright }) => {

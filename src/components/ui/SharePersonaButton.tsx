@@ -5,14 +5,13 @@ import { useState } from 'react';
 const LABELS = { idle: 'Share identity', busy: 'Preparing...', saved: 'Image saved', failed: 'Try again' };
 
 /** Shares the persona as an image: through the device's share menu, or as a download where there is none. */
-export function SharePersonaButton({ title, description, portrait }: { title: string; description: string; portrait?: string | null }) {
+export function SharePersonaButton({ title }: { title: string }) {
   const [state, setState] = useState<keyof typeof LABELS>('idle');
 
   const share = async () => {
     setState('busy');
     try {
-      const params = new URLSearchParams({ type: 'persona', title, description, ...(portrait && { image: portrait }) });
-      const res = await fetch(`/api/og?${params}`);
+      const res = await fetch('/api/persona/card');
       if (!res.ok) throw new Error(`Share image failed: ${res.status}`);
       const file = new File([await res.blob()], 'vinyl-pulse-persona.png', { type: 'image/png' });
 

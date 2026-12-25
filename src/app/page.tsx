@@ -9,12 +9,12 @@ export const metadata: Metadata = {
     title: 'Vinyl Pulse — Crate Digger Dashboard',
     description: 'A deep groove vinyl collection dashboard. Explore your records, genres, artists and decades.',
     url: 'https://vinyl-pulse.app',
-    images: [{ url: '/api/og?type=collection&title=Vinyl+Pulse&description=A+deep+groove+crate+digger+dashboard.', width: 1200, height: 630 }],
+    images: [{ url: '/api/og?type=collection', width: 1200, height: 630 }],
   },
   twitter: {
     title: 'Vinyl Pulse — Crate Digger Dashboard',
     description: 'A deep groove vinyl collection dashboard.',
-    images: ['/api/og?type=collection&title=Vinyl+Pulse&description=A+deep+groove+crate+digger+dashboard.'],
+    images: ['/api/og?type=collection'],
   },
 };
 

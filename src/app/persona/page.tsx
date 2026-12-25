@@ -12,16 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ? (persona.description as string).slice(0, 160)
     : 'AI-driven musical identity analysis based on your Discogs collection.';
 
-  const image = persona?.images?.male || persona?.images?.female || null;
-
-  const ogImageParams = new URLSearchParams({
-    type: 'persona',
-    title: persona?.title || 'Sonic Persona',
-    description,
-    ...(image ? { image: image as string } : {}),
-  });
-
-  const ogImageUrl = `/api/og?${ogImageParams.toString()}`;
+  const ogImageUrl = '/api/og?type=persona';
 
   return {
     title,

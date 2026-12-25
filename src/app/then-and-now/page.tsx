@@ -4,7 +4,7 @@ import { ThenAndNowClient } from './ThenAndNowClient';
 
 const TITLE = 'Then & Now | Vinyl Pulse';
 const DESCRIPTION = 'How your taste moved through the decades, which records travelled furthest through time, and what has a birthday to celebrate.';
-const SHARE_IMAGE = '/api/og?type=then-and-now&title=Then+%26+Now&description=How+your+collection+moves+through+time.';
+const SHARE_IMAGE = '/api/og?type=then-and-now';
 
 export const metadata: Metadata = {
   title: TITLE,

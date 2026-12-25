@@ -9,12 +9,12 @@ export const metadata: Metadata = {
     title: 'Top Artists | Vinyl Pulse',
     description: 'Deep insights into your most collected artists.',
     url: 'https://vinyl-pulse.app/artists',
-    images: [{ url: '/api/og?type=artists&title=Top+Artists&description=Deep+insights+into+your+most+collected+artists.', width: 1200, height: 630 }],
+    images: [{ url: '/api/og?type=artists', width: 1200, height: 630 }],
   },
   twitter: {
     title: 'Top Artists | Vinyl Pulse',
     description: 'Deep insights into your most collected artists.',
-    images: ['/api/og?type=artists&title=Top+Artists&description=Deep+insights+into+your+most+collected+artists.'],
+    images: ['/api/og?type=artists'],
   },
 };
 

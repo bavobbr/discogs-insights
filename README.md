@@ -145,6 +145,7 @@ An immersive, AI-driven analysis of your musical "soul" based on your latest rec
         ├── search.ts             # Search and filters on the homepage
         ├── session.ts            # Who is visiting: the login or username cookie
         ├── sessionCookie.ts      # Encrypts the login cookie
+        ├── shareImage.tsx        # The images in link previews and shared personas
         ├── limits.ts             # Limits on new personas, per visitor and per day
         ├── newestRecords.ts      # Records for a persona, fetched by the server
         ├── demo.ts               # Name of the demo's owner, and where to return after connecting
@@ -235,6 +236,10 @@ Google Analytics gets counts and names of page sections only. Never send it user
 The key comes from the visitor's own cookies (`getPersonaKey`), never from the request: `v2-demo`, `v2-login-<username>` or `v2-public-<username>`. The last two are kept apart because typing a username proves nothing, and the persona of a login can be about a private collection.
 
 Route handlers import only from `personaStorage.ts` — no direct `fs`, `kv`, or `blob` calls in route files.
+
+### Share Images
+
+They carry the site's name, so nothing on them comes from the address. `/api/og?type=<page>` draws the link preview of a page, with the texts in `shareImage.tsx`; for the persona page that is the demo's persona. `/api/persona/card` draws the visitor's own persona, found through their cookies, for the share button.
 
 ### Sonic Persona Generation Pipeline
 

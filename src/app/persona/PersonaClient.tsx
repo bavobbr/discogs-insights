@@ -269,11 +269,7 @@ export default function PersonaClient() {
                   &quot;{persona!.description}&quot;
                 </p>
                 <div className="flex flex-wrap gap-4 pt-4">
-                  <SharePersonaButton
-                    title={persona!.title}
-                    description={persona!.description}
-                    portrait={persona!.images.male ?? persona!.images.female}
-                  />
+                  <SharePersonaButton title={persona!.title} />
                   {user && (
                     <button
                       onClick={() => {

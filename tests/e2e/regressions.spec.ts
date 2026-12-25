@@ -68,7 +68,7 @@ test('showing the login link does not start a Discogs login', async ({ page, con
 
 test('share images render', async ({ request }) => {
   for (const type of ['collection', 'persona', 'default']) {
-    const res = await request.get(`/api/og?type=${type}&title=Test`);
+    const res = await request.get(`/api/og?type=${type}`);
     const body = await res.body();
     expect(body.subarray(1, 4).toString()).toBe('PNG');
     expect(body.length).toBeGreaterThan(5_000);
@@ -306,8 +306,24 @@ test('artists are described by their own genres', async ({ page }) => {
   await expect(page.getByText(/Experimental|last play|bpm/)).toHaveCount(0);
 });
 
+test('nobody can put their own text or picture on a share image', async ({ request }) => {
+  const card = async (query: string) => {
+    const response = await request.get(`/api/og?${query}`);
+    expect(response.status(), query).toBe(200);
+    return response.body();
+  };
+  const forged = 'title=Forged&description=Forged&image=https%3A%2F%2Fexample.com%2Fforged.png';
+  const site = await card('');
+  const vault = await card('type=vault');
+  expect(vault.equals(site)).toBe(false);
+  expect((await card(`type=vault&${forged}`)).equals(vault)).toBe(true);
+  for (const type of ['unknown', 'constructor']) expect((await card(`type=${type}&${forged}`)).equals(site), type).toBe(true);
+});
+
 test.describe('sharing a persona', () => {
   test.beforeEach(async ({ page }) => {
+    // This server has no personas (see persona.spec.ts), so any real share image will do
+    await page.route('**/api/persona/card', async (route) => route.fulfill({ response: await route.fetch({ url: new URL('/api/og', route.request().url()).href }) }));
     await page.route('**/api/persona', (route) => route.fulfill({
       json: {
         title: 'The Mock Archivist', description: 'A collection built for testing.', microScenes: [],
